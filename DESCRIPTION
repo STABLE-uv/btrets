@@ -1,0 +1,44 @@
+Package: btrets
+Title: Functional Traits of Aquatic Taxa from Harmonized Databases
+Version: 0.1.0
+Authors@R: c(
+    person("Pablo", "Amador Crespo", email = "pamadorc@gmail.com",
+           role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0000-0002-3793-8794")),
+    person("Andreu", "Rico", role = "aut",
+           comment = c(ORCID = "0000-0002-1820-4218"))
+  )
+Description: Gives the functional traits of aquatic taxa (phytoplankton,
+    zooplankton and macroinvertebrates in this version) from harmonized
+    reference databases. Each taxon takes the traits of its own records or,
+    when it has none, the mean of its closest relatives with data in the
+    taxonomy of the Catalogue of Life, up to a chosen taxonomic level, with
+    that level and the sources reported for every value. The reference
+    values come from sources listed with their citation, DOI and licence by
+    cite_sources(), among them Rimet and Druart (2018)
+    <doi:10.1051/limn/2018009>.
+License: MIT + file LICENSE
+URL: https://github.com/STABLE-uv/btrets
+BugReports: https://github.com/STABLE-uv/btrets/issues
+Copyright: See the file COPYRIGHTS for the reference data, which come from
+    other sources under their own licences.
+Encoding: UTF-8
+Language: en-US
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 3.6.0)
+Imports:
+    stats,
+    utils
+Suggests:
+    curl,
+    jsonlite,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.1.7),
+    tibble,
+    withr
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1
+LazyData: true

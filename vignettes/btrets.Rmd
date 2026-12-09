@@ -1,0 +1,154 @@
+---
+title: "Traits of aquatic taxa with btrets"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Traits of aquatic taxa with btrets}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 90)
+```
+
+This vignette goes through the workflow of *btrets* with the example list of
+the package, a mixed community of phytoplankton, zooplankton,
+macroinvertebrates and one fish, and explains the decisions behind each value.
+
+```{r setup}
+library(btrets)
+```
+
+## 1. The list of taxa
+
+The functions take a table with one row per taxon: an identifier
+(`taxon_id`), its broad group (`broad_group`) and its classification in the
+Catalogue of Life eXtended Release (COL XR), in the columns `kingdom` to
+`species`. `standardize_taxa()` builds that table from the names of a survey,
+querying the COL XR through the GBIF API (it needs internet, so it is not run
+here):
+
+```{r standardize, eval = FALSE}
+survey <- data.frame(
+  taxon_id = c("s1", "s2", "s3"),
+  broad_group = c("phytoplankton", "zooplankton", "macroinvertebrate"),
+  scientific_name = c("Asterionella formosa", "Daphnia magna", "Baetidae")
+)
+taxa <- standardize_taxa(survey)
+```
+
+`example_taxa` is such a table, built with `standardize_taxa()` (COL26.10 XR):
+
+```{r taxa}
+example_taxa[, c("taxon_id", "broad_group", "scientific_name", "col_rank", "genus", "family")]
+```
+
+## 2. What the reference holds
+
+```{r reference}
+get_reference()
+list_traits("phytoplankton")[, c("trait", "trait_type", "unit", "modalities")]
+```
+
+Traits are of four types: continuous (in their unit), binary (0 or 1 for a
+record, a proportion for a node), categorical (one category per record, the
+share of each category for a node) and fuzzy-coded (affinities of a record to
+each modality, divided by their sum so that each profile sums to 1).
+
+## 3. Coverage before values
+
+`check_coverage()` says, for each taxon and trait, from which level of the
+taxonomy the value would come, without returning the values. It is the place
+to decide `max_level`, the highest rank from which a value may be borrowed:
+
+```{r coverage}
+check_coverage(example_taxa)
+check_coverage(example_taxa, max_level = "genus")
+```
+
+With `max_level = "genus"`, the combinations of taxon and trait that took
+their value from a family become not estimable. The default, `"family"`, is a choice of the authors of the package, not a
+value taken from a reference.
+
+## 4. Values and where they come from
+
+```{r get}
+tr <- get_traits(example_taxa)
+tr
+d <- as.data.frame(tr)
+```
+
+Each row carries the node its value comes from (`match_level`,
+`match_name`), the number of values averaged in that node (`n_values`) and the
+sources behind it. *Staurastrum gracile* (`t05`) has no record of its own: its
+cell biovolume is the geometric mean of the species of *Staurastrum* with
+data (`n_values` of them), and `sd_log10` gives the spread of those species on
+the log10 scale:
+
+```{r continuous}
+d[d$taxon_id == "t05" & d$trait == "cell_biovolume_um3",
+  c("value", "unit", "sd_log10", "match_level", "match_name", "n_values", "sources")]
+```
+
+Categorical and fuzzy-coded traits give one row per category or modality,
+zeros included. *Centroptilum luteolum* (`t12`), with no data of its own nor
+of its genus, takes the profile of Baetidae: the mean of the genera of the
+family with data, each genus with the same weight:
+
+```{r fuzzy}
+d[d$taxon_id == "t12" & d$trait == "max_body_size",
+  c("modality", "value", "match_level", "match_name", "n_values")]
+```
+
+## 5. What cannot be estimated
+
+A trait without data up to `max_level` is never filled with zeros or with a
+substitute value: it is a row with `value = NA`, a `status` and a `reason`.
+`get_traits()` gives a single warning that summarizes them.
+
+```{r missing}
+unique(d[d$status != "estimated", c("taxon_id", "scientific_name", "status", "reason")])
+```
+
+## 6. One row per taxon
+
+`pivot_traits()` gives one row per taxon and one column per trait, or per
+modality of categorical and fuzzy-coded traits, for analyses of functional
+diversity. Values that could not be estimated stay `NA`.
+
+```{r pivot}
+wide <- pivot_traits(get_traits(example_taxa, traits = c("cell_biovolume_um3", "voltinism"),
+                                max_level = "genus"))
+wide[wide$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"), -2]
+```
+
+## 7. Sources
+
+`cite_sources()` lists the sources behind a result, with their licence and the
+number of values (taxon by trait) each one contributed:
+
+```{r sources}
+src <- cite_sources(tr)
+src[, c("source_id", "doi", "licence", "n_values")]
+writeLines(src$citation)
+```
+
+## How the reference is built
+
+The values of every node of the taxonomy are computed once, when the reference
+is built from the original files of the sources (scripts in `data-raw/` of the
+source repository). Rows of the sources that are not taxa (cysts, single cells
+of colonial taxa, size groups) are left out. Each name is matched with the
+COL XR by `standardize_taxa()`; names that the COL XR does not accept as
+species, and records compared with a species ("cf."), count as species of
+their genus without being matched by name. A species node is the mean of its
+records (varieties and forms are records of their species); a node of a
+higher rank is the mean of its children with data, each with the same weight,
+or, when none of its children has data, the mean of the records identified at
+its rank ("Genus sp."). Means are geometric for continuous traits and
+arithmetic for the others.
+
+The uncertainty of borrowing a value from relatives is shown by `match_level`,
+`n_values` and `sd_log10`, but it is not quantified with intervals in this
+version.

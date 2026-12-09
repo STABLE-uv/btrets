@@ -1,0 +1,15 @@
+The reference tables of btrets (R/sysdata.rda) hold harmonised records and
+values derived from these data sets, under their own licences:
+
+* Rimet F, Druart J-C (2018). A trait database for Phytoplankton of temperate
+  lakes. Annales de Limnologie - International Journal of Limnology 54: 18.
+  doi:10.1051/limn/2018009. Data file: Zenodo doi:10.5281/zenodo.1164834,
+  licence CC BY 4.0.
+
+* Amador Crespo P (2026). Fuzzy-coded biological traits of freshwater
+  invertebrate genera, compiled from Tachet et al. (2010), the PondFX database
+  and Poff et al. (2006), with expert revision. Unpublished data set, licence
+  CC BY 4.0.
+
+The licence of the package (MIT) applies to its code. Cite the sources listed
+by cite_sources() when you use their values.

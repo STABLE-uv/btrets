@@ -1,0 +1,21 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+inst/doc
+/doc/
+/Meta/
+*.Rcheck/
+*.tar.gz
+# The data of data-raw/ (original files, source registry, vocabulary and
+# intermediate tables) are not in this repository: the package holds only
+# the reference values of each taxon, with the sources to cite.
+data-raw/*
+!data-raw/*.R
+!data-raw/README.md
+dev/*
+!dev/usage_examples.R
+!dev/validation/
+dev/validation/*
+!dev/validation/check_values.R
+!dev/validation/results.md
