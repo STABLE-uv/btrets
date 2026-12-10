@@ -23,7 +23,13 @@
 #' to a study. The phytoplankton traits of Rimet and Druart (2018) assign the
 #' functional groups of Reynolds et al. (2002), Padisák et al. (2009) and
 #' Kruk et al. (2010) and the Brettum index weights modified after Dokulil et
-#' al. (2005); see [get_traits()] for the references.
+#' al. (2005); see [get_traits()] for the references. DISPERSE (Sarremejane et
+#' al. 2020), AmphiBIO (Oliveira et al. 2017), the European amphibians of
+#' Trochet et al. (2014) and the zooplankton of LakePulse (Beisner et al.
+#' 2021) compile the literature; the maximum body length of FISHMORPH (Brosse
+#' et al. 2021) comes from FishBase; the rotifer genera of Obertegger and
+#' Wallace (2023) give the feeding classifications of several authors, named
+#' in the definitions of the traits (see [list_traits()]).
 #'
 #' @export
 #' @examples

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use btrets, please cite it as below."
 type: software
 title: "btrets: Functional Traits of Aquatic Taxa from Harmonized Databases"
-version: 0.1.0
+version: 0.3.0
 license: MIT
 repository-code: "https://github.com/STABLE-uv/btrets"
 authors:
@@ -14,15 +14,18 @@ authors:
     orcid: "https://orcid.org/0000-0002-1820-4218"
 abstract: >-
   R package that gives the functional traits of aquatic taxa
-  (phytoplankton, zooplankton and macroinvertebrates) from harmonized
-  reference databases. Each taxon takes the traits of its own records or,
-  when it has none, the mean of its closest relatives with data in the
-  taxonomy of the Catalogue of Life, up to a chosen taxonomic level, with
-  that level and the sources reported for every value.
+  (phytoplankton, zooplankton, macroinvertebrates, fish and amphibians) from
+  harmonized reference databases, with their uncertainty: for each trait, a
+  hierarchical model of the taxonomy of the Catalogue of Life gives every
+  taxon a mean, a standard deviation and a prediction interval, from its own
+  records or from its closest relatives with data, with the node and the
+  sources reported for every value.
 keywords:
   - R
   - functional traits
   - phytoplankton
   - zooplankton
   - macroinvertebrates
+  - fish
+  - amphibians
   - freshwater ecology

@@ -6,34 +6,129 @@ rows_of <- function(tr, id, trait) {
   d[d$taxon_id %in% id & d$trait %in% trait, , drop = FALSE]
 }
 
-test_that("a species with its own record gets the values of the source", {
+comp_var <- function(ref, trait, level, modality = NA_character_) {
+  cp <- ref$components
+  cp <- cp[cp$trait == trait & cp$level == level & (if (is.na(modality)) is.na(cp$modality) else cp$modality %in% modality), ]
+  stopifnot(nrow(cp) == 1L)
+  cp$variance
+}
+node_of <- function(ref, trait, level, name) {
+  n <- ref$nodes
+  n <- n[n$trait == trait & n$level == level & n$name == name, ]
+  stopifnot(nrow(n) == 1L)
+  n
+}
+
+test_that("a species with records of its own keeps their mean, with the SD of a new record", {
+  ref <- get_reference()
   tr <- tr_all(example_taxa)
   d <- rows_of(tr, "t02", c("cell_biovolume_um3", "cells_per_colony", "colonial", "flagellate"))
   # Rows follow the order of the reference: biovolume, cells, flagella, colonial.
   expect_identical(d$trait, c("cell_biovolume_um3", "cells_per_colony", "flagellate", "colonial"))
   # Microcystis aeruginosa, Rimet & Druart (2018), Appendix 1, Excel row 117:
-  # cell biovolume 65.4167 um3, 80 cells per colony, no flagella, colonial.
-  expect_equal(d$value, c(65.41666667, 80, 0, 1), tolerance = 1e-8)
+  # cell biovolume 65.4167 um3, 80 cells per colony, no flagella, colonial;
+  # Laplace-Treyture et al. (2021), line 383 of the file: cell biovolume 97
+  # um3, no flagella. Biovolume and flagella pool the records of both sources.
+  expect_equal(d$value, c(exp(mean(log(c(65.41666667, 97)))), 80, 0, 1), tolerance = 1e-8)
   expect_identical(unique(d$match_level), "species")
   expect_identical(unique(d$match_name), "Microcystis aeruginosa")
-  expect_identical(unique(d$n_values), 1L)
-  expect_identical(unique(d$sources), "rimet_druart_2018")
+  expect_identical(d$n_records, c(2L, 1L, 2L, 1L))
+  both <- "laplace_treyture_2021;rimet_druart_2018"
+  expect_identical(d$sources, c(both, "rimet_druart_2018", both, "rimet_druart_2018"))
   expect_identical(d$unit, c("um3", "cells", "proportion", "proportion"))
+  expect_identical(d$sd_scale, c("log10", "log10", "linear", "linear"))
+  # These traits estimate the variation between records of a taxon: the SD is
+  # that of a new record, s2_within (1 + 1/n), and the interval follows.
+  w <- vapply(d$trait, function(t) comp_var(ref, t, "within"), numeric(1), USE.NAMES = FALSE)
+  expect_equal(d$sd, sqrt(w * (1 + 1 / d$n_records)), tolerance = 1e-6)
+  z <- stats::qnorm(0.975)
+  expect_equal(d$lower[1:2], d$value[1:2] * 10^(-z * d$sd[1:2]))
+  expect_equal(d$upper[1:2], d$value[1:2] * 10^(z * d$sd[1:2]))
+  expect_equal(d$lower[3:4], pmax(d$value[3:4] - z * d$sd[3:4], 0))
+  expect_equal(d$upper[3:4], pmin(d$value[3:4] + z * d$sd[3:4], 1))
+  expect_identical(unique(d$uncertainty), "parameter;within_taxon")
+  expect_identical(unique(d$interval), "prediction")
+  expect_identical(unique(d$level), 0.95)
 })
 
-test_that("a species without data takes the mean of the genera of its family", {
+test_that("records of sources with one record per taxon are taken as known", {
+  tr <- tr_all(example_taxa)
+  # Squalius pyrenaicus, FISHMORPH, line 8724 of the file: maximum body length
+  # 26 cm, oral gape position 0.495101048 (a ratio, arithmetic mean).
+  f <- rows_of(tr, "t16", c("max_body_length_cm", "oral_gape_position"))
+  expect_equal(f$value, c(26, 0.495101048), tolerance = 1e-8)
+  expect_identical(f$unit, c("cm", "ratio"))
+  expect_identical(unique(f$sources), "brosse_2021")
+  expect_identical(f$sd, c(0, 0))
+  expect_identical(f$lower, f$value)
+  expect_identical(unique(f$uncertainty), "none")
+  # Pelophylax perezi: Trochet et al. (2014), Excel row 56 (adult
+  # snout-to-vent length 55.961 mm) and row 52, Pelophylax grafi (92.5 mm), a
+  # synonym of P. perezi in the COL XR: two records of the species, averaged.
+  a <- rows_of(tr, "t17", "snout_vent_length_mm")
+  expect_equal(a$value, exp(mean(log(c(55.961, 92.5)))), tolerance = 1e-8)
+  expect_identical(a$n_records, 2L)
+  expect_identical(a$sd, 0)
+  # AmphiBIO, line 4987: maximum body size 86 mm; terrestrial and aquatic.
+  b <- rows_of(tr, "t17", "body_size_max_mm")
+  expect_equal(b$value, 86)
+  expect_identical(b$sources, "oliveira_2017")
+  st <- rows_of(tr, "t17", "foraging_stratum")
+  expect_identical(st$modality, c("fossorial", "terrestrial", "aquatic", "arboreal"))
+  expect_equal(st$value, c(0, 0.5, 0.5, 0))
+})
+
+test_that("the SD grows with the levels taken from relatives", {
+  ref <- get_reference()
+  own <- node_of(ref, "max_body_length_cm", "species", "Squalius pyrenaicus")
+  lin <- strsplit(own$path, "|", fixed = TRUE)[[1]]
+  tx <- data.frame(taxon_id = c("own", "species", "genus", "family"), broad_group = "fish",
+                   kingdom = lin[1], phylum = lin[2], class = lin[3], order = lin[4],
+                   family = c(lin[5], lin[5], lin[5], "Nonexistidae"),
+                   genus = c("Squalius", "Squalius", "Nonexistus", NA),
+                   species = c("Squalius pyrenaicus", "Squalius nonexistens", "Nonexistus nonexistens", NA))
+  d <- as.data.frame(tr_all(tx, traits = "max_body_length_cm"))
+  expect_identical(d$match_level, c("species", "genus", "family", "order"))
+  v <- function(l) comp_var(ref, "max_body_length_cm", l)
+  ge <- node_of(ref, "max_body_length_cm", "genus", "Squalius")
+  fa <- node_of(ref, "max_body_length_cm", "family", lin[5])
+  ord <- node_of(ref, "max_body_length_cm", "order", lin[4])
+  # tau^2 = V_j + the variances of the random levels below the node (the
+  # records of FISHMORPH are taken as known: no variation between records).
+  expect_equal(d$sd^2, c(0, ge$pev + v("species"), fa$pev + v("genus") + v("species"),
+                         ord$pev + v("family") + v("genus") + v("species")), tolerance = 1e-8)
+  expect_equal(d$value, c(26, ge$value, fa$value, ord$value))
+  expect_true(all(diff(d$sd) > 0))
+  expect_identical(d$uncertainty, c("none", rep("parameter;between_taxa", 3)))
+  expect_true(all(d$lower <= d$value & d$value <= d$upper))
+})
+
+test_that("a species without data takes the estimate of its family, with its SD", {
+  ref <- get_reference()
   tr <- tr_all(example_taxa, traits = "max_body_size")
   d <- rows_of(tr, "t12", "max_body_size")
-  # Centroptilum luteolum: no genus in traits.xlsx; Baetidae has Baetis
-  # (0, 0.75, 0.25, 0), Callibaetis, Cloeon and Procloeon (0, 1, 0, 0 each),
-  # Excel rows 31, 50, 67 and 214: small = (0.75 + 1 + 1 + 1) / 4 = 0.9375,
-  # medium = 0.25 / 4 = 0.0625.
+  # Centroptilum luteolum: no genus in traits.xlsx, whose traits are coded by
+  # genus; Baetidae has Baetis (0, 0.75, 0.25, 0), Callibaetis, Cloeon and
+  # Procloeon (0, 1, 0, 0 each), Excel rows 31, 50, 67 and 214.
   expect_identical(d$modality, c("tiny", "small", "medium", "large"))
-  expect_equal(d$value, c(0, 0.9375, 0.0625, 0))
   expect_identical(unique(d$match_level), "family")
   expect_identical(unique(d$match_name), "Baetidae")
-  expect_identical(unique(d$n_values), 4L)
+  expect_identical(unique(d$n_records), 4L)
   expect_identical(unique(d$unit), "affinity")
+  expect_identical(ref$traits$lowest_level[ref$traits$trait == "max_body_size"], "genus")
+  fam <- node_of(ref, "max_body_size", "family", "Baetidae")
+  nv <- ref$node_values[ref$node_values$node_id == fam$node_id, ]
+  est <- nv$value[match(d$modality, nv$modality)]
+  pev <- nv$pev[match(d$modality, nv$modality)]
+  est[is.na(est)] <- 0
+  pev[is.na(pev)] <- 0
+  expect_equal(d$value, est / sum(est))
+  # The genus of the species is a new genus of the family; the species adds
+  # nothing (the data are coded by genus).
+  g <- vapply(d$modality, function(m) comp_var(ref, "max_body_size", "genus", m), numeric(1), USE.NAMES = FALSE)
+  expect_equal(d$sd, sqrt(pev + g), tolerance = 1e-8)
+  # Between the means of its genera: mostly small.
+  expect_true(d$value[2] > 0.75 && d$value[2] < 1)
 })
 
 test_that("max_level limits the substitution", {
@@ -48,33 +143,54 @@ test_that("max_level limits the substitution", {
   expect_identical(unique(rows_of(tr, "t06", "max_body_size")$match_level), "genus")
 })
 
-test_that("a taxon without data up to max_level is not estimable, not zero", {
+test_that("relatives across a level without variance give no value, not zero", {
   tr <- tr_all(example_taxa)
-  d <- rows_of(tr, "t15", get_reference()$traits$trait)
-  expect_identical(nrow(d), 10L)
+  ref <- get_reference()
+  # Daphnia magna: the traits of rotifers are defined for the zooplankton, but
+  # their data hold a single phylum, Rotifera.
+  d <- rows_of(tr, "t06", ref$traits$trait[ref$traits$source_id == "obertegger_wallace_2023"])
   expect_identical(unique(d$status), "not_estimable")
-  expect_true(all(is.na(d$value)) && all(is.na(d$modality)))
+  expect_true(all(is.na(d$value)) && all(is.na(d$sd)) && all(is.na(d$modality)))
+  expect_match(d$reason, "its phylum is not in the data of the trait, and the data of the trait cannot estimate the variation between phyla")
+  # A fish of a class without data: the few classes have fixed intercepts.
+  tx <- data.frame(taxon_id = "shark", broad_group = "fish", kingdom = "Animalia", phylum = "Chordata",
+                   class = "Elasmobranchii", order = "Carcharhiniformes", family = "Carcharhinidae",
+                   genus = "Carcharhinus", species = "Carcharhinus leucas")
+  expect_warning(f <- get_traits(tx, traits = "max_body_length_cm"), class = "btrets_warning_not_estimable")
+  expect_identical(f$status, "not_estimable")
+  expect_match(f$reason, "its class is not in the data of the trait")
 })
 
 test_that("traits not defined for a broad group are not applicable", {
   tr <- tr_all(example_taxa)
-  f <- as.data.frame(tr)[as.data.frame(tr)$taxon_id == "t16", ]
+  f <- as.data.frame(tr)[as.data.frame(tr)$taxon_id == "t18", ]
   expect_identical(nrow(f), 1L)
   expect_true(is.na(f$trait))
   expect_identical(f$status, "not_applicable")
-  expect_match(f$reason, "no traits for the broad group 'fish'")
+  expect_match(f$reason, "no traits for the broad group 'bacterioplankton'")
   tr2 <- tr_all(example_taxa[c(1, 6), ], traits = c("colonial", "voltinism"))
   d <- as.data.frame(tr2)
   expect_identical(d$status[d$taxon_id == "t01" & d$trait == "voltinism"], "not_applicable")
   expect_identical(d$status[d$taxon_id == "t06" & d$trait == "colonial"], "not_applicable")
 })
 
-test_that("profiles of categorical and fuzzy traits sum to 1", {
+test_that("profiles of categorical and fuzzy traits sum to 1, and intervals hold their values", {
   d <- as.data.frame(tr_all(example_taxa))
-  d <- d[d$status == "estimated" & d$trait_type %in% c("categorical", "fuzzy"), ]
-  s <- tapply(d$value, paste(d$taxon_id, d$trait), sum)
+  d <- d[d$status == "estimated", ]
+  p <- d[d$trait_type %in% c("categorical", "fuzzy"), ]
+  s <- tapply(p$value, paste(p$taxon_id, p$trait), sum)
   expect_true(all(abs(s - 1) < 1e-12))
-  expect_true(all(d$value >= 0 & d$value <= 1))
+  b <- d$trait_type != "continuous"
+  expect_true(all(d$value[b] >= 0 & d$value[b] <= 1 & d$lower[b] >= 0 & d$upper[b] <= 1))
+  expect_true(all(d$lower <= d$value + 1e-12 & d$value <= d$upper + 1e-12))
+  expect_true(all(d$sd >= 0))
+  lin <- d$trait_type == "continuous" & d$sd_scale == "linear"
+  expect_true(all(d$lower[lin] >= 0))
+  # A narrower level gives a narrower interval.
+  n <- as.data.frame(tr_all(example_taxa, level = 0.5))
+  n <- n[n$status == "estimated", ]
+  expect_true(all(n$upper - n$lower <= d$upper - d$lower + 1e-12))
+  expect_identical(unique(n$level), 0.5)
 })
 
 test_that("rows follow the order of taxa, whatever it is", {
@@ -149,6 +265,8 @@ test_that("invalid input is refused with a classed error", {
   expect_error(get_traits(e, traits = "colour"), "Unknown trait", class = "btrets_error_input")
   expect_error(get_traits(e, traits = c("colonial", "colonial")), class = "btrets_error_input")
   expect_error(get_traits(e, max_level = "Family"), class = "btrets_error_input")
+  expect_error(get_traits(e, level = 95), "between 0 and 1", class = "btrets_error_input")
+  expect_error(get_traits(e, level = c(0.9, 0.95)), class = "btrets_error_input")
   expect_error(get_traits(e, reference = list()), class = "btrets_error_input")
   expect_error(get_traits("Daphnia"), class = "btrets_error_input")
 })

@@ -16,6 +16,15 @@ from the folder given by the environment variable `BTRETS_DATABASES`
 Sys.setenv(BTRETS_DATABASES = "path/to/databases")
 ```
 
+`download_sources.R` downloads the original files that can be downloaded
+with a script and checks their SHA-256 checksums; the supplement of
+Obertegger and Wallace (2023) must be saved by hand from the page of the
+article (`water-15-01459-s001.zip`, in `obertegger_wallace_2023/`).
+`source_helpers.R` holds the functions shared by the scripts of the sources
+added since version 0.2.0, and `model_helpers.R` those of the models of the
+traits (version 0.3.0), used by `fit_models.R`, `build_reference.R` and the
+checks of `dev/validation/`.
+
 Run the scripts from the package root, in a UTF-8 locale (for instance
 `LANG=C.UTF-8`), in this order:
 
@@ -23,8 +32,16 @@ Run the scripts from the package root, in a UTF-8 locale (for instance
 |---|---|---|
 | `rimet_druart.R` | `derived/records_rimet_druart_2018.csv`, `derived/names_rimet_druart_2018.csv`, `derived/rimet_druart_log.md` | Records of the phytoplankton database of Rimet and Druart (2018); rows that are not taxa (cysts, single cells of colonial taxa, empty loricae, size groups, composites) are left out and listed in the log. Package *readxl*. |
 | `invertebrate_traits.R` | `derived/records_amador_invertebrates.csv`, `derived/names_amador_invertebrates.csv`, `derived/invertebrate_traits_log.md` | Fuzzy-coded traits of invertebrate genera (`traits.xlsx`); the resolution of each record is the finest level at which the Tachet, PondFX and Poff et al. (2006) data were used. Package *readxl*. |
+| `laplace_treyture.R` | `derived/records_laplace_treyture_2021.csv`, `derived/names_laplace_treyture_2021.csv`, `derived/laplace_treyture_log.md` | Phytoplankton of French water bodies (Laplace-Treyture et al. 2021). |
+| `lakepulse_zooplankton.R` | `derived/*_beisner_2021.csv`, `derived/lakepulse_zooplankton_log.md` | Crustacean zooplankton of LakePulse (Beisner et al. 2021); one record per taxon, without the mean length and the copepodids. |
+| `rotifer_traits.R` | `derived/*_obertegger_wallace_2023.csv`, `derived/rotifer_traits_log.md` | Rotifer genera (Obertegger and Wallace 2023, Table S2). Package *readxl*. |
+| `disperse.R` | `derived/*_sarremejane_2020.csv`, `derived/disperse_log.md` | DISPERSE (Sarremejane et al. 2020); subfamilies and tribes are records of their family. Package *readxl*. |
+| `fishmorph.R` | `derived/*_brosse_2021.csv`, `derived/fishmorph_log.md` | FISHMORPH (Brosse et al. 2021). |
+| `amphibio.R` | `derived/*_oliveira_2017.csv`, `derived/amphibio_log.md` | AmphiBIO (Oliveira et al. 2017). |
+| `trochet_amphibians.R` | `derived/*_trochet_2014.csv`, `derived/trochet_amphibians_log.md` | European amphibians (Trochet et al. 2014). Package *readxl*. |
 | `taxonomy_colxr.R` | `derived/taxa_colxr.csv`, `derived/taxa_colxr_log.md` | Names matched with the COL XR by `standardize_taxa()` of this package, with the corrections of `taxa_manual.csv`; `taxa_colxr.csv` is also the cache (`BTRETS_COLXR_REFRESH = "true"` sends all the queries again). Internet; packages *pkgload*, *curl*, *jsonlite*. |
-| `build_reference.R` | `R/sysdata.rda`, `derived/build_reference_log.md` | Nodes of the taxonomy and their values (see the header of the script). Sources whose records cannot be redistributed are left out unless `BTRETS_INCLUDE_PENDING = "true"` (a build that is not distributed). |
+| `fit_models.R` | `derived/model_components.csv`, `derived/model_fits.csv`, `derived/model_fit_log.md` | Variance components of the hierarchical model of each trait and of each category or modality, fitted by REML on the tree of the taxa (`model_helpers.R`, where the model is described). Packages *minqa* and *parallel* (`BTRETS_CORES` cores, default 2); about five minutes on two cores. |
+| `build_reference.R` | `R/sysdata.rda`, `derived/build_reference_log.md` | Nodes of the taxonomy with the estimates of the models and their conditional variances, and the components (see the header of the script); it stops if the components are not those of the data (run `fit_models.R` again). Sources whose records cannot be redistributed are left out unless `BTRETS_INCLUDE_PENDING = "true"` (a build that is not distributed). |
 | `examples.R` | `data/example_taxa.rda` | Internet; packages *pkgload*, *usethis*. |
 | `check_permissions.R` | report | With `--release`, an error if `R/sysdata.rda` holds records of a source that cannot be redistributed. |
 
@@ -33,7 +50,7 @@ Run the scripts from the package root, in a UTF-8 locale (for instance
 | File | Content |
 |---|---|
 | `sources.csv` | Source registry: citation, DOI, data URL, licence, `status` (`included`, `planned`, `excluded`), `permission` (`not_needed`, `pending`, `unverified`, `granted`, `refused`, `not_requested`; see `sources.R`), original files and MD5 checksums, note. |
-| `vocabulary.csv` | One row per trait: identifier, type (`continuous`, `binary`, `categorical`, `fuzzy`), unit, broad groups, source, label and definition. |
+| `vocabulary.csv` | One row per trait: identifier, type (`continuous`, `binary`, `categorical`, `fuzzy`), unit, mean of the continuous traits (`geometric` or `arithmetic`), broad groups, sources (separated by `;` when several sources feed the trait), label and definition. |
 | `modalities.csv` | Categories and fuzzy modalities of each trait, with the name or code of the column or value in the source. |
 | `taxa_manual.csv` | Names corrected by hand before the query to the COL XR, with the reason. |
 
@@ -43,10 +60,11 @@ Run the scripts from the package root, in a UTF-8 locale (for instance
    original file in `BTRETS_DATABASES/<source_id>/`.
 2. Add its traits to `vocabulary.csv` and `modalities.csv` (reuse the traits
    that already exist when the definition is the same).
-3. Write `data-raw/<source>.R`, which writes `derived/records_<source_id>.csv`
+3. Write `data-raw/<source>.R` (with the functions of `source_helpers.R`),
+   which writes `derived/records_<source_id>.csv`
    (`record_id`, `trait`, `modality`, `value`) and
    `derived/names_<source_id>.csv` (`record_id`, `source_id`,
    `original_name`, `query`, `level`, `broad_group`, `hint_phylum`,
    `hint_class`, `hint_order`, `hint_family`, `resolution`,
    `species_unplaced`).
-4. Run `taxonomy_colxr.R` and `build_reference.R`, and check the logs.
+4. Run `taxonomy_colxr.R`, `fit_models.R` and `build_reference.R`, and check the logs.

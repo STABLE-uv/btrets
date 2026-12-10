@@ -15,16 +15,20 @@ print(list_traits("zooplankton")[, c("trait", "trait_type", "modalities")])
 # 3. From which level each trait would come.
 print(check_coverage(taxa))
 
-# 4. The traits, with the level and the sources of each value.
+# 4. The traits: mean, standard deviation and prediction interval, with the
+#    level and the sources of each value.
 tr <- get_traits(taxa)
 print(tr)
 d <- as.data.frame(tr)
 print(d[d$taxon_id == "t12" & d$trait == "max_body_size",
-        c("modality", "value", "match_level", "match_name", "n_values")])
+        c("modality", "value", "sd", "lower", "upper", "match_level", "match_name", "n_records")])
 
-# 5. One row per taxon, for analyses of functional diversity.
+# 5. One row per taxon, for analyses of functional diversity: the means and
+#    their standard deviations.
 wide <- pivot_traits(tr)
+wide_sd <- pivot_traits(tr, what = "sd")
 print(dim(wide))
+print(identical(dim(wide), dim(wide_sd)))
 
 # 6. The sources to cite.
 print(cite_sources(tr))

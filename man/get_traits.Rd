@@ -7,7 +7,8 @@
 get_traits(
   taxa,
   traits = NULL,
-  max_level = "family",
+  max_level = "root",
+  level = 0.95,
   reference = get_reference()
 )
 }
@@ -25,10 +26,13 @@ taxon is its lowest rank with a name. Other columns are ignored, except
 broad group) or a character vector of traits (see \code{\link[=list_traits]{list_traits()}}).}
 
 \item{max_level}{Highest taxonomic level from which values may be taken:
-\code{"species"}, \code{"genus"}, \code{"family"} (default), \code{"order"}, \code{"class"} or
-\code{"phylum"}. The default was chosen by the authors of the package and is
-not taken from a reference: the further up, the more taxa get values and
-the more different the relatives they come from.}
+\code{"species"}, \code{"genus"}, \code{"family"}, \code{"order"}, \code{"class"}, \code{"phylum"},
+\code{"kingdom"} or \code{"root"} (default: no limit, as in bmassa; the root is all
+the taxa with data for the trait). The standard deviation already grows
+with the levels taken from relatives; a lower \code{max_level} leaves the
+taxa with distant relatives without values.}
+
+\item{level}{Level of the prediction intervals (default 0.95).}
 
 \item{reference}{Reference tables, from \code{\link[=get_reference]{get_reference()}} (default).}
 }
@@ -42,52 +46,120 @@ traits, and for the traits that could not be given), in the order of
 \item \code{trait}, \code{trait_type} (\code{"continuous"}, \code{"binary"}, \code{"categorical"} or
 \code{"fuzzy"}) and \code{modality} (category or fuzzy modality; \code{NA} for
 continuous and binary traits).
-\item \code{value}: for continuous traits, the geometric mean of the node, in
-\code{unit}; for binary traits, the proportion of the values averaged in the
-node that have the trait (0 or 1 for a species with a single record);
-for categorical traits, the proportion of the values in each category;
-for fuzzy-coded traits, the affinity for each modality (they sum to 1).
-\item \code{unit}: \code{"um"}, \code{"um2"}, \code{"um3"}, \code{"cells"}, \code{"proportion"} or
-\code{"affinity"}.
-\item \code{sd_log10}: for continuous traits, the standard deviation of the log10
-of the values averaged in the node (\code{NA} with a single value, and for
-the other traits).
+\item \code{value}: the mean predicted for the taxon. For continuous traits, in
+\code{unit}: the geometric mean (\code{sd_scale = "log10"}: \eqn{10^\eta}{10^eta})
+or the arithmetic mean, as given by \code{mean} in \code{\link[=list_traits]{list_traits()}}; for
+binary traits, the probability that the taxon has the trait; for
+categorical traits, the probability of each category; for fuzzy-coded
+traits, the affinity for each modality (the categories and modalities of
+a taxon sum to 1).
+\item \code{unit}: the unit of the trait (see \code{\link[=list_traits]{list_traits()}}): a unit of measure
+(such as \code{"um3"}, \code{"mm"}, \code{"g"} or \code{"years"}), \code{"count"} or \code{"ratio"}
+for continuous traits; \code{"proportion"} for binary and categorical
+traits; \code{"affinity"} for fuzzy-coded traits.
+\item \code{sd}, \code{sd_scale}: the standard deviation of the prediction, on the scale
+of the model: \code{"log10"} (the SD of the log10 of the value) for the
+continuous traits averaged with geometric means, \code{"linear"} (in \code{unit},
+or as a proportion or affinity) for the others.
+\item \code{lower}, \code{upper}, \code{level}: the prediction interval at \code{level}, in
+\code{unit} (cut at 0 for continuous traits on the linear scale, and at 0 and
+1 for proportions and affinities).
+\item \code{interval} (\code{"prediction"}) and \code{uncertainty}: the components in \code{sd},
+separated by \verb{;}: \code{"parameter"} (the estimate of the node, smaller the
+more records below it), \code{"between_taxa"} (the variation of the levels
+below the node: the taxon's own genus, species... when they have no
+data), \code{"within_taxon"} (the variation between records of a taxon:
+varieties, subspecies, sources); \code{"none"} when the value of the sources
+is taken as known (see Details).
 \item \code{match_level}, \code{match_name}: level and name of the node the value comes
 from (\code{match_level} above the rank of the taxon: the value of its
-relatives).
-\item \code{n_values}: number of values averaged in the node (records in a species
-node; child nodes with data in the others, or the records identified at
-the rank of the node when none of its children has data).
+relatives; \code{"root"}, \code{"all"}: all the taxa with data for the trait).
+\item \code{n_records}: records of the sources below the node.
 \item \code{resolution}: taxonomic levels at which the sources resolved the data
-below the node (separated by \verb{;}; \code{"unknown"} for data from expert
-consultation).
+below the node (separated by \verb{;}; \code{"tribe"} and \code{"subfamily"} for data
+coded at those levels, which are records of their family; \code{"unknown"}
+for data from expert consultation).
 \item \code{sources}: \code{source_id} of the sources below the node (see
 \code{\link[=cite_sources]{cite_sources()}}).
 \item \code{status}: \code{"estimated"}, \code{"not_estimable"} (no data for the taxon or its
-relatives up to \code{max_level}, or a classification that cannot be matched)
-or \code{"not_applicable"} (trait not defined for the broad group of the
+relatives up to \code{max_level}, a classification that cannot be matched,
+or relatives too distant for the model: see Details) or
+\code{"not_applicable"} (trait not defined for the broad group of the
 taxon); \code{reason} says why a value is missing.
 }
 
-The settings (\code{max_level}, version of the reference) are in the attribute
-\code{"settings"}. Zero rows of \code{taxa} give zero rows with these columns.
+The settings (\code{max_level}, \code{level}, version of the reference) are in the
+attribute \code{"settings"}. Zero rows of \code{taxa} give zero rows with these
+columns.
 }
 \description{
-\code{get_traits()} gives the traits of each taxon of \code{taxa} from the reference
-of the package: the values of its own node of the taxonomy or, when it has
-no data for a trait, those of its closest relatives with data (its genus,
-then its family...), up to \code{max_level}. Every value comes with the level and
-name of the node it was taken from and the sources behind it.
+\code{get_traits()} gives the traits of each taxon of \code{taxa} from the
+hierarchical models of the reference: for each trait, a mean and a standard
+deviation, and a prediction interval, from the taxon's own records or, when
+it has none, from its closest relatives with data (its genus, then its
+family...). The further the relatives, the larger the standard deviation.
+Every value comes with the level and name of the node it was taken from and
+the sources behind it.
 }
 \details{
-The values of the nodes are computed when the reference is built (see
-\code{\link[=get_reference]{get_reference()}}): a species node is the mean of its records, and a node
-of a higher rank is the mean of its children with data, each child with the
-same weight. For a taxon, \code{get_traits()} takes, for each trait, the first
+\strong{Model.} For each trait, and each category or modality of the
+categorical and fuzzy-coded traits, the reference holds a hierarchical
+model fitted to the records of the sources, as the models of typical masses
+of bmassa:
+\deqn{y = \mu + a_{kingdom} + a_{phylum} + \dots + a_{species} + e}{y = mu + a_kingdom + a_phylum + ... + a_species + e}
+with \eqn{y} the log10 of the value (traits averaged with geometric means),
+the value (those averaged with arithmetic means), 0 or 1 (binary traits),
+the indicator of a category, or the affinity of a record divided by its
+sum (fuzzy-coded traits); random intercepts
+\eqn{a_\ell \sim N(0, \sigma^2_\ell)}{a_l ~ N(0, s2_l)} for the levels with
+at least ten taxa more than the level above; fixed intercepts for the
+lowest level above them that holds fewer (such as the three orders of
+amphibians); and \eqn{e \sim N(0, \sigma^2_{within})}{e ~ N(0, s2_within)},
+the variation between records of a taxon, when thirty or more records
+repeat a taxon (otherwise the records of a taxon are averaged and taken as
+known).
+The variances were fitted by REML (see \code{\link[=get_reference]{get_reference()}}). For a
+taxon matched to node \eqn{j}, the trait is predicted as
+\deqn{y \sim N(\eta_j,\ \tau^2), \quad \tau^2 = V_j + \sum_{\ell\ \mathrm{missing}} \sigma^2_\ell + \sigma^2_{within}}{y ~ N(eta_j, tau^2), tau^2 = V_j + sum(s2_l, missing levels) + s2_within}
+where \eqn{\eta_j} is the estimate of the node (the path from the root: the
+fixed intercepts plus the random effects of the node and its ancestors; for
+a taxon with records of its own, see below), \eqn{V_j} its conditional
+variance and the sum runs over the random levels below the node (the
+taxon's own genus and species, when they have no data).
+\code{value} is \eqn{\eta_j}{eta_j} (\eqn{10^{\eta_j}}{10^eta_j} on the log10
+scale), \code{sd} is \eqn{\tau}{tau} and the interval
+\eqn{\eta_j \pm z\tau}{eta_j +/- z tau} (back-transformed on the log10
+scale). The categories and modalities have models of their own: their
+means, kept between 0 and 1, are divided by their sum (a change of a few
+hundredths at most), and their SDs are those of each model.
+
+A taxon with records of its own, at the lowest level resolved by the data
+of the trait (\code{lowest_level} in \code{\link[=list_traits]{list_traits()}}: the species, or the genus
+of a trait coded by genus), keeps the mean of its \eqn{n} records, with
+\eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n}: its SD is that of a
+new record of the taxon. Where the variation between records of a taxon is
+not estimated (most sources give one record per taxon), the records are
+taken as known: \code{sd = 0} and \code{uncertainty = "none"}. The model gives the
+values of the other taxa, from their relatives. The levels below
+\code{lowest_level} add nothing: a species of a genus coded as a whole takes the
+value of its genus.
+
+\strong{Matching.} For a taxon, \code{get_traits()} takes, for each trait, the first
 node with data from its own rank up to \code{max_level}. Nodes are matched by
 level, name and kingdom; without a kingdom, a name present in several
 kingdoms is not matched (\code{"not_estimable"}). A missing value in the
-classification of a taxon only skips that level.
+classification of a taxon only skips that level (it is then one of the
+missing levels of the sum). A value needs the variances of the levels it
+crosses: a taxon whose node at the level with fixed intercepts is not in the
+data (a fish of a class without data), or that crosses a level with too few
+taxa to estimate its variance, is \code{"not_estimable"}.
+
+\strong{Simulation.} To carry the uncertainty to an analysis, draw each value
+from a normal distribution with mean \eqn{\eta_j} (the log10 of \code{value} on
+the log10 scale) and SD \code{sd}, cut at the bounds of the trait; draw the
+categories and modalities of a taxon and divide them by their sum. The
+draws of different taxa that share a node are correlated; this table does
+not hold those correlations.
 }
 \section{Missing values and zeros}{
 
@@ -96,26 +168,23 @@ affinity) is a datum, not a missing value. Traits without data are never
 filled with zeros: they are rows with \code{value = NA}, \code{status} and \code{reason}.
 }
 
-\section{Assumptions}{
-
-A taxon without data shares the traits of its relatives (the mean of the
-children of the node), and every child weighs the same whatever the number
-of species below it. The uncertainty of this substitution is not
-quantified: \code{match_level}, \code{n_values} and \code{sd_log10} (or the spread of the
-proportions) show how far and how variable the relatives are.
-}
-
 \examples{
 tr <- get_traits(example_taxa)
 tr
 d <- as.data.frame(tr)
 d[d$taxon_id == "t02" & d$trait \%in\% c("cell_biovolume_um3", "colonial"),
-  c("trait", "value", "unit", "match_level", "match_name", "n_values")]
+  c("trait", "value", "sd", "sd_scale", "lower", "upper", "match_level")]
+# The SD grows when the value comes from relatives:
+d[d$trait == "max_body_length_cm" & d$status == "estimated",
+  c("scientific_name", "value", "sd", "match_level", "uncertainty")]
 # Only from the taxa themselves or their genus:
 tr_genus <- get_traits(example_taxa, traits = "max_body_size", max_level = "genus")
 unique(as.data.frame(tr_genus)[, c("taxon_id", "match_level", "status")])
 }
 \references{
+Henderson CR (1975). Best linear unbiased estimation and prediction under a
+selection model. \emph{Biometrics} 31: 423-447. \doi{10.2307/2529430}
+
 Rimet F, Druart J-C (2018). A trait database for Phytoplankton of temperate
 lakes. \emph{Annales de Limnologie - International Journal of Limnology} 54: 18.
 \doi{10.1051/limn/2018009}

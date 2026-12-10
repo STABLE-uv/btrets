@@ -1,3 +1,123 @@
+# btrets 0.3.0
+
+* Every value now comes with its uncertainty, as in *bmassa*: for each taxon
+  and trait (and each category or modality), `get_traits()` gives a mean
+  (`value`), a standard deviation (`sd`, on the scale given by `sd_scale`:
+  `"log10"` for the continuous traits averaged with geometric means,
+  `"linear"` for the others), a prediction interval (`lower`, `upper`,
+  `level`, `interval = "prediction"`) and the components of the SD
+  (`uncertainty`: `"parameter"`, `"between_taxa"`, `"within_taxon"`, or
+  `"none"` when the records are taken as known). New argument `level`
+  (default 0.95).
+* The values come from hierarchical models fitted to the records of the
+  sources, one per trait and one per category or modality of the categorical
+  and fuzzy-coded traits: random intercepts for the nested taxonomic levels
+  that add at least ten taxa to the level above, fixed intercepts for the
+  level above them when it holds fewer (the classes of fish, the orders of
+  amphibians), and the variation between records of a taxon (varieties,
+  subspecies, sources) when at least 30 records repeat a taxon; otherwise the
+  records of a taxon are taken as known. The variances are fitted by REML,
+  with the restricted likelihood computed exactly on the tree of the taxa
+  (the fits are those of lme4, which cannot fit the many categories whose
+  records of a taxon never differ), and the estimates and conditional
+  variances of the nodes are the BLUPs and Henderson's prediction error
+  variances, also computed exactly on the tree (`data-raw/model_helpers.R`,
+  `data-raw/fit_models.R`; checks against lme4 and against a dense
+  calculation in `dev/validation/check_model.md`).
+* The SD of a value taken from relatives grows with each level between the
+  taxon and the node it comes from (a new species of the genus, a new genus
+  of the family...). Leaving out taxa one at a time, 95.1% of 3 955 values of
+  42 continuous traits fell inside their 95% intervals
+  (`dev/validation/coverage_model.md`).
+* `max_level` is `"root"` by default (no limit, as in *bmassa*) and can also
+  be `"kingdom"`; the reference has kingdom nodes and a root per trait. A
+  taxon whose relatives lie across a level whose variation the data cannot
+  estimate (a fish of a class without data, a crustacean for a trait of
+  rotifers) is `"not_estimable"`, with the reason.
+* `pivot_traits()` has an argument `what`: `"value"`, `"sd"`, `"lower"` or
+  `"upper"`.
+* `list_traits()` has new columns `lowest_level` (the lowest level resolved
+  by the data of the trait), `within_taxon` and `n_records`. `get_reference()`
+  has a new table `components` (the variance components by trait, modality
+  and level); its `traits` table has `scale`, `lowest_level`, `within_taxon`
+  and `n_records`; its `nodes` table has `pev` (the conditional variance),
+  `estimable` and `n_records`, and its `node_values` table `pev`.
+* `get_traits()` and `check_coverage()` give `n_records` (records below the
+  node) instead of `n_values`.
+
+## Changes that alter results
+
+* A value taken from relatives is the estimate of the model for their node,
+  which weighs each child by the records below it and pulls the nodes with
+  few records towards their parent, instead of the mean of the children of
+  the node, each with the same weight. Records identified at the rank of a
+  node ("Genus sp.", genera coded as a whole) count with the other data of
+  the node, as an unknown species or genus of their own.
+* A taxon with records of its own keeps their mean, as before, but a trait
+  coded by genus (`lowest_level = "genus"`) has no species nodes: a species
+  takes the value of its genus.
+* The categories and modalities of a node use the same weights (those of the
+  variances summed over the modalities of the trait), so that they sum to 1;
+  their SDs are those of the model of each modality.
+* Taxa without data up to the family now get values from more distant
+  relatives, with larger SDs: in the example, the invertebrate traits of
+  *Potamopyrgus antipodarum* come from its order.
+* The body elongation of FISHMORPH is now averaged with geometric means and
+  modelled on the log10 scale (a ratio of 1 or more, skewed: from 1.03 to
+  44).
+* `sd_log10` is gone: `sd` with `sd_scale = "log10"` takes its place, with
+  another meaning (the SD of a prediction, not the spread of the values
+  averaged in a node).
+
+# btrets 0.2.0
+
+* Seven new sources in the reference (`cite_sources()`), 111 new traits (140
+  in all) and two new broad groups with traits:
+  * phytoplankton: the French water bodies of Laplace-Treyture et al. (2021),
+    636 taxa (life form, geometric forms, cell dimensions and biovolumes,
+    size classes, flagella, aerotopes and other structures, pigments,
+    potential toxins, reproduction, water type, trophic state, functional
+    groups);
+  * zooplankton: crustaceans of Canadian lakes (LakePulse, Beisner et al.
+    2021: feeding type, lake zone, trophic group) and the 138 rotifer genera
+    of Obertegger and Wallace (2023) (habitat, trophi, lorica, defence, foot,
+    corona and six feeding classifications);
+  * macroinvertebrates: dispersal traits of DISPERSE (Sarremejane et al.
+    2020), 480 European taxa;
+  * fish: FISHMORPH (Brosse et al. 2021), maximum body length and nine
+    morphological ratios of 8 342 freshwater species;
+  * amphibians: AmphiBIO (Oliveira et al. 2017), 6 776 species, and the 86
+    European species of Trochet et al. (2014).
+* Continuous traits can be averaged with arithmetic means (ratios, counts and
+  positions that can be 0, such as the FISHMORPH ratios or the number of
+  flagella): `list_traits()` and the `traits` table of `get_reference()` have
+  a new column `mean` (`"geometric"` or `"arithmetic"`); `sd_log10` is `NA`
+  for the traits with arithmetic means.
+* A trait can be fed by several sources (`source_id` separated by `;`): their
+  records are pooled.
+* The `record_taxa` table of `get_reference()` has a new column
+  `broad_group`; `resolution` can be `"tribe"` or `"subfamily"` (records of
+  DISPERSE coded at those levels, which are records of their family).
+* `example_taxa` has two more taxa: an amphibian (*Pelophylax perezi*) and a
+  bacterium (*Polynucleobacter necessarius*), whose broad group has no
+  traits.
+* `get_traits()`, `check_coverage()` and `pivot_traits()` are faster: the
+  keys of the nodes are computed once per session and the tables are built
+  without loops over taxa or columns (2 000 taxa: 0.4 s instead of 4 s with
+  the new reference).
+
+## Changes that alter results
+
+* The cell biovolume, the presence of flagella, the trophic mode and the
+  functional groups of Padisák et al. (2009) pool the records of Rimet and
+  Druart (2018) and Laplace-Treyture et al. (2021): taxa in both sources, and
+  the genera and families above them, change. For instance, the cell
+  biovolume of *Microcystis aeruginosa* is the geometric mean of 65.4 and 97
+  um3 (79.7 um3; 65.4 in 0.1.0). The functional groups gain the code Q.
+* `list_traits()` has the column `mean` after `unit`: code that selects its
+  columns by position must be checked.
+* The fish of `example_taxa` (`t16`) now has traits.
+
 # btrets 0.1.0
 
 First version.

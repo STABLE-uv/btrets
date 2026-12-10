@@ -7,7 +7,7 @@
 check_coverage(
   taxa,
   traits = NULL,
-  max_level = "family",
+  max_level = "root",
   reference = get_reference()
 )
 }
@@ -25,10 +25,11 @@ taxon is its lowest rank with a name. Other columns are ignored, except
 broad group) or a character vector of traits (see \code{\link[=list_traits]{list_traits()}}).}
 
 \item{max_level}{Highest taxonomic level from which values may be taken:
-\code{"species"}, \code{"genus"}, \code{"family"} (default), \code{"order"}, \code{"class"} or
-\code{"phylum"}. The default was chosen by the authors of the package and is
-not taken from a reference: the further up, the more taxa get values and
-the more different the relatives they come from.}
+\code{"species"}, \code{"genus"}, \code{"family"}, \code{"order"}, \code{"class"}, \code{"phylum"},
+\code{"kingdom"} or \code{"root"} (default: no limit, as in bmassa; the root is all
+the taxa with data for the trait). The standard deviation already grows
+with the levels taken from relatives; a lower \code{max_level} leaves the
+taxa with distant relatives without values.}
 
 \item{reference}{Reference tables, from \code{\link[=get_reference]{get_reference()}} (default).}
 }
@@ -36,7 +37,7 @@ the more different the relatives they come from.}
 A data frame of class \code{btrets_coverage} with one row per taxon and
 trait (as the pairs of \code{\link[=get_traits]{get_traits()}}): \code{taxon_id}, \code{broad_group},
 \code{scientific_name} (if in \code{taxa}), \code{trait}, \code{trait_type}, \code{match_level},
-\code{match_name}, \code{n_values}, \code{status} and \code{reason} (as in \code{\link[=get_traits]{get_traits()}}).
+\code{match_name}, \code{n_records}, \code{status} and \code{reason} (as in \code{\link[=get_traits]{get_traits()}}).
 Its \code{print()} method summarizes the levels by broad group.
 }
 \description{
@@ -49,5 +50,5 @@ their own data and which on relatives, and how far \code{max_level} matters.
 cov <- check_coverage(example_taxa)
 cov
 as.data.frame(cov)[cov$trait == "cell_biovolume_um3",
-                   c("taxon_id", "scientific_name", "match_level", "n_values")]
+                   c("taxon_id", "scientific_name", "match_level", "n_records")]
 }

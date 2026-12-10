@@ -21,6 +21,7 @@
 # Packages used only here: readxl.
 
 source("data-raw/sources.R")
+source("data-raw/source_helpers.R")
 
 source_id <- "amador_invertebrates"
 out_dir <- "data-raw/derived"
@@ -35,7 +36,7 @@ log_lines <- c("# Records of the traits of invertebrate genera (traits.xlsx)", "
 say <- function(...) log_lines <<- c(log_lines, sprintf(...))
 
 expected <- c("Genus", "Family", "Order", "(Sub)Phylum", "Arthropod?",
-              mods$source_column[mods$trait %in% vocab$trait[vocab$source_id == source_id]],
+              mods$source_column[mods$trait %in% traits_of(vocab, source_id)],
               "Tachet Database", "PondFX Database", "Poff et al. (2006)")
 if (!identical(names(d), expected)) {
   stop("Unexpected columns in ", basename(path), ":\n",
@@ -79,7 +80,7 @@ if (any(level == "family")) say("Names of a family in the genus column: %s", pas
 rec_id <- sprintf("%s:%04d", source_id, excel_row)
 out <- list()
 dev_rows <- character()
-for (t in vocab$trait[vocab$source_id == source_id]) {
+for (t in traits_of(vocab, source_id)) {
   m <- mods[mods$trait == t, ]
   x <- sapply(m$source_column, function(n) as.numeric(d[[n]]))
   if (anyNA(x)) stop("Missing affinities for ", t, " in Excel rows ",

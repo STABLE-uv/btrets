@@ -17,18 +17,28 @@ for it.}
 \value{
 A data frame with one row per trait, in the order of the reference:
 \code{trait}, \code{trait_type} (\code{"continuous"}, \code{"binary"}, \code{"categorical"} or
-\code{"fuzzy"}), \code{unit} of the values that \code{\link[=get_traits]{get_traits()}} returns, \code{broad_groups}
-(separated by \verb{;}), \code{modalities} (categories or fuzzy modalities,
-separated by \verb{;}; \code{NA} for continuous and binary traits), \code{label},
-\code{definition}, \code{source_id}, and the number of species and genera with data
-(\code{n_species}, \code{n_genera}). Zero rows if no trait is defined for
+\code{"fuzzy"}), \code{unit} of the values that \code{\link[=get_traits]{get_traits()}} returns, \code{mean}
+(continuous traits: \code{"geometric"}, modelled on the log10 scale, or
+\code{"arithmetic"}, on the linear scale, for ratios, counts and positions that
+can be 0; \code{NA} for the other traits, whose values are proportions or
+affinities on the linear scale), \code{broad_groups} (separated by \verb{;}),
+\code{modalities} (categories or fuzzy modalities, separated by \verb{;}; \code{NA} for
+continuous and binary traits), \code{label}, \code{definition}, \code{source_id} (the
+sources that feed the trait, separated by \verb{;}), \code{lowest_level} (the lowest
+taxonomic level that the data of the trait resolve: below it, a taxon takes
+the value of its node at that level, as the species of a trait coded by
+genus), \code{within_taxon} (whether the variation between records of a taxon
+is estimated, or the records of a taxon are taken as known), and the
+number of records, species and genera with data (\code{n_records},
+\code{n_species}, \code{n_genera}). Zero rows if no trait is defined for
 \code{broad_group}.
 }
 \description{
 \code{list_traits()} describes the traits of the reference: their type, unit,
-the broad groups they are defined for, their modalities and their source.
+mean, the broad groups they are defined for, their modalities, their
+sources and how their model resolves the taxa.
 }
 \examples{
 list_traits("phytoplankton")[, c("trait", "trait_type", "unit", "n_species")]
-list_traits("macroinvertebrate")[, c("trait", "modalities")]
+list_traits("macroinvertebrate")[, c("trait", "lowest_level", "modalities")]
 }

@@ -8,6 +8,9 @@
 #' categorical and fuzzy-coded traits (named `trait.modality`).
 #'
 #' @param x The result of [get_traits()].
+#' @param what The column of `x` to spread: `"value"` (default, the means),
+#'   `"sd"` (their standard deviations, on the scale in `sd_scale` of `x`),
+#'   `"lower"` or `"upper"` (the bounds of the prediction intervals).
 #'
 #' @return A data frame with one row per taxon, in the order of `x`:
 #'   `taxon_id`, `scientific_name` (if in `x`) and the traits, in the order of
@@ -18,10 +21,12 @@
 #' @examples
 #' tr <- get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial", "trophic_mode"))
 #' pivot_traits(tr)
-pivot_traits <- function(x) {
+#' pivot_traits(tr, what = "sd")
+pivot_traits <- function(x, what = "value") {
   if (!inherits(x, "btrets_traits")) {
     abort_input(sprintf("`x` must be the result of get_traits(), not %s.", describe_value(x)))
   }
+  check_choice(what, c("value", "sd", "lower", "upper"))
   d <- as.data.frame(x)
   ids <- unique(d$taxon_id)
   out <- data.frame(taxon_id = ids, stringsAsFactors = FALSE)
@@ -43,12 +48,11 @@ pivot_traits <- function(x) {
   }))
   col_of <- ifelse(is.na(d$modality), d$trait, paste(d$trait, d$modality, sep = "."))
   est <- d$status == "estimated"
-  for (cc in cols) {
-    v <- rep(NA_real_, length(ids))
-    r <- which(est & col_of == cc)
-    v[match(d$taxon_id[r], ids)] <- d$value[r]
-    out[[cc]] <- v
-  }
+  values <- matrix(NA_real_, length(ids), length(cols))
+  values[cbind(match(d$taxon_id[est], ids), match(col_of[est], cols))] <- d[[what]][est]
+  values <- as.data.frame(values, stringsAsFactors = FALSE)
+  names(values) <- cols
+  out <- cbind(out, values)
   rownames(out) <- NULL
   out
 }

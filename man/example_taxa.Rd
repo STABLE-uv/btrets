@@ -5,10 +5,11 @@
 \alias{example_taxa}
 \title{Example list of taxa}
 \format{
-A data frame with 16 rows and 18 columns:
+A data frame with 18 rows and 18 columns:
 \describe{
 \item{taxon_id}{Identifier of the taxon (text).}
-\item{broad_group}{\code{"phytoplankton"}, \code{"zooplankton"}, \code{"macroinvertebrate"} or \code{"fish"}.}
+\item{broad_group}{\code{"phytoplankton"}, \code{"zooplankton"}, \code{"macroinvertebrate"}, \code{"fish"},
+\code{"amphibian"} or \code{"bacterioplankton"}.}
 \item{scientific_name}{Name as identified.}
 \item{kingdom, phylum, class, order, family, genus, species}{Classification
 in the COL XR; \code{NA} below the rank of the taxon or where the COL XR has no
@@ -29,13 +30,14 @@ XR).
 example_taxa
 }
 \description{
-A constructed list of 16 aquatic taxa (not field data) with their
+A constructed list of 18 aquatic taxa (not field data) with their
 classification in the Catalogue of Life eXtended Release, as returned by
 \code{\link[=standardize_taxa]{standardize_taxa()}}. It shows the cases of \code{\link[=get_traits]{get_traits()}}: species with
 data of their own, species that take the values of their genus or family, a
 genus (\emph{Cyclotella} sp.) and a family (Chironomidae) as identified, a
-ciliate, a snail without data up to its family (\emph{Potamopyrgus
-antipodarum}) and a fish, whose broad group has no traits in this version.
+ciliate, a snail with data for some traits only (\emph{Potamopyrgus
+antipodarum}), a fish, an amphibian and a bacterium, whose broad group has
+no traits in this version.
 }
 \examples{
 example_taxa[, c("taxon_id", "broad_group", "scientific_name", "family")]

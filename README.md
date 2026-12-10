@@ -11,15 +11,17 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 <!-- badges: end -->
 
 *btrets* gives the functional traits of aquatic taxa (phytoplankton,
-zooplankton and macroinvertebrates in this version) from harmonized
-reference databases. Each taxon takes the values of its own records or,
-when it has no data for a trait, the mean of its closest relatives with
-data in the taxonomy of the Catalogue of Life (its genus, then its
-family…), up to a level the user chooses. Every value comes with the
-level and name of the node it was taken from, the number of values
-averaged and the sources behind it. Its architecture (taxonomy, source
-registry, coverage) is that of
-[*bmassa*](https://github.com/STABLE-uv/bmassa), and its
+zooplankton, macroinvertebrates, fish and amphibians in this version)
+from harmonized reference databases, with their uncertainty. For each
+trait, a hierarchical model of the taxonomy of the Catalogue of Life is
+fitted to the records of the sources, as the models of
+[*bmassa*](https://github.com/STABLE-uv/bmassa): each taxon gets a mean,
+a standard deviation and a prediction interval, from its own records or,
+when it has none, from its closest relatives with data (its genus, then
+its family…), and the further the relatives, the larger the standard
+deviation. Every value comes with the node it was taken from, the
+records below it and the sources behind it. Its architecture (taxonomy,
+source registry, coverage) is that of *bmassa*, and its
 `standardize_taxa()` is that of *bmassa* with small changes (see
 `NEWS.md`).
 
@@ -45,115 +47,165 @@ names, `standardize_taxa()` gives it):
 ``` r
 library(btrets)
 example_taxa[, c("taxon_id", "broad_group", "scientific_name", "genus", "family")]
-#>    taxon_id       broad_group          scientific_name          genus            family
-#> 1       t01     phytoplankton     Asterionella formosa   Asterionella    Fragilariaceae
-#> 2       t02     phytoplankton   Microcystis aeruginosa    Microcystis    Microcystaceae
-#> 3       t03     phytoplankton           Cyclotella sp.     Cyclotella Stephanodiscaceae
-#> 4       t04     phytoplankton    Ceratium hirundinella       Ceratium       Ceratiaceae
-#> 5       t05     phytoplankton      Staurastrum gracile    Staurastrum      Desmidiaceae
-#> 6       t06       zooplankton            Daphnia magna        Daphnia        Daphniidae
-#> 7       t07       zooplankton     Keratella cochlearis      Keratella      Brachionidae
-#> 8       t08       zooplankton  Acanthocyclops robustus Acanthocyclops        Cyclopidae
-#> 9       t09       zooplankton      Paramecium caudatum     Paramecium      Parameciidae
-#> 10      t10 macroinvertebrate           Gammarus pulex       Gammarus        Gammaridae
-#> 11      t11 macroinvertebrate      Chironomus plumosus     Chironomus      Chironomidae
-#> 12      t12 macroinvertebrate    Centroptilum luteolum   Centroptilum          Baetidae
-#> 13      t13 macroinvertebrate             Chironomidae           <NA>      Chironomidae
-#> 14      t14 macroinvertebrate           Physella acuta       Physella          Physidae
-#> 15      t15 macroinvertebrate Potamopyrgus antipodarum   Potamopyrgus          Tateidae
-#> 16      t16              fish      Squalius pyrenaicus       Squalius        Cyprinidae
+#>    taxon_id       broad_group              scientific_name            genus            family
+#> 1       t01     phytoplankton         Asterionella formosa     Asterionella    Fragilariaceae
+#> 2       t02     phytoplankton       Microcystis aeruginosa      Microcystis    Microcystaceae
+#> 3       t03     phytoplankton               Cyclotella sp.       Cyclotella Stephanodiscaceae
+#> 4       t04     phytoplankton        Ceratium hirundinella         Ceratium       Ceratiaceae
+#> 5       t05     phytoplankton          Staurastrum gracile      Staurastrum      Desmidiaceae
+#> 6       t06       zooplankton                Daphnia magna          Daphnia        Daphniidae
+#> 7       t07       zooplankton         Keratella cochlearis        Keratella      Brachionidae
+#> 8       t08       zooplankton      Acanthocyclops robustus   Acanthocyclops        Cyclopidae
+#> 9       t09       zooplankton          Paramecium caudatum       Paramecium      Parameciidae
+#> 10      t10 macroinvertebrate               Gammarus pulex         Gammarus        Gammaridae
+#> 11      t11 macroinvertebrate          Chironomus plumosus       Chironomus      Chironomidae
+#> 12      t12 macroinvertebrate        Centroptilum luteolum     Centroptilum          Baetidae
+#> 13      t13 macroinvertebrate                 Chironomidae             <NA>      Chironomidae
+#> 14      t14 macroinvertebrate               Physella acuta         Physella          Physidae
+#> 15      t15 macroinvertebrate     Potamopyrgus antipodarum     Potamopyrgus          Tateidae
+#> 16      t16              fish          Squalius pyrenaicus         Squalius        Cyprinidae
+#> 17      t17         amphibian            Pelophylax perezi       Pelophylax           Ranidae
+#> 18      t18  bacterioplankton Polynucleobacter necessarius Polynucleobacter  Burkholderiaceae
 ```
 
-The traits of the reference, by broad group:
+The traits of the reference: how many for each broad group, and those of
+the fish:
 
 ``` r
-list_traits("zooplankton")[, c("trait", "trait_type", "modalities")]
-#>                     trait trait_type                          modalities
-#> 1           max_body_size      fuzzy             tiny;small;medium;large
-#> 2             respiration      fuzzy               tegument;gills;aerial
-#> 3     life_cycle_duration      fuzzy                          short;long
-#> 4  temperature_preference      fuzzy             cold;warm;no_preference
-#> 5          sclerotization      fuzzy                    none;medium;good
-#> 6               voltinism      fuzzy semivoltine;univoltine;multivoltine
-#> 7   adult_flying_strength      fuzzy                    none;weak;strong
-#> 8        drift_occurrence      fuzzy                rare;common;abundant
-#> 9       crawling_capacity      fuzzy                     low;medium;high
-#> 10       swimming_ability      fuzzy                    none;weak;strong
+groups <- c("phytoplankton", "zooplankton", "macroinvertebrate", "fish", "amphibian")
+sapply(groups, function(g) nrow(list_traits(g)))
+#>     phytoplankton       zooplankton macroinvertebrate              fish         amphibian 
+#>                64                26                19                10                32
+list_traits("fish")[, c("trait", "trait_type", "unit", "mean", "label")]
+#>                             trait trait_type  unit       mean                          label
+#> 1              max_body_length_cm continuous    cm  geometric            Maximum body length
+#> 2                 body_elongation continuous ratio  geometric                Body elongation
+#> 3           vertical_eye_position continuous ratio arithmetic          Vertical eye position
+#> 4               relative_eye_size continuous ratio arithmetic              Relative eye size
+#> 5              oral_gape_position continuous ratio arithmetic             Oral gape position
+#> 6       relative_maxillary_length continuous ratio arithmetic      Relative maxillary length
+#> 7              body_lateral_shape continuous ratio arithmetic             Body lateral shape
+#> 8  pectoral_fin_vertical_position continuous ratio arithmetic Pectoral fin vertical position
+#> 9               pectoral_fin_size continuous ratio arithmetic              Pectoral fin size
+#> 10     caudal_peduncle_throttling continuous ratio arithmetic     Caudal peduncle throttling
 ```
 
 From which level each trait would come, before using the values:
 
 ``` r
 check_coverage(example_taxa)
-#> <btrets_coverage> 16 taxa, 195 combinations of taxon and trait; max_level = family
-#>   phytoplankton      95 taxa x traits: species 55, genus 38, family 2
-#>   zooplankton        40 taxa x traits: genus 40
-#>   macroinvertebrate  60 taxa x traits: genus 30, family 20, not estimable 10
-#>   fish               no traits in the reference
+#> <btrets_coverage> 18 taxa, 580 combinations of taxon and trait; max_level = root
+#>   phytoplankton      320 taxa x traits: species 188, genus 128, family 4
+#>   bacterioplankton   no traits in the reference
+#>   zooplankton        104 taxa x traits: species 6, genus 53, not estimable 45
+#>   macroinvertebrate  114 taxa x traits: genus 63, family 38, order 10, not estimable 3
+#>   fish               10 taxa x traits: species 10
+#>   amphibian          32 taxa x traits: species 30, genus 2
 ```
 
-The traits, with the node each value comes from. *Centroptilum luteolum*
-(`t12`) has no data of its own nor of its genus, and takes the mean of
-the four genera of Baetidae with data:
+The traits, with their mean, standard deviation and 95% prediction
+interval, and the node each value comes from. *Microcystis aeruginosa*
+(`t02`) has records of its own: its cell biovolume is the mean of the
+records of two sources, and its SD (on the log10 scale) is that of a new
+record of the species, from the variation between records of a taxon.
+*Centroptilum luteolum* (`t12`) has no data of its own nor of its genus
+in the invertebrate traits, which are coded by genus: its profile is the
+estimate of Baetidae, and its SDs add the variation between genera of a
+family:
 
 ``` r
 tr <- get_traits(example_taxa)
-#> Warning in get_traits(example_taxa): 10 of 195 combinations of taxon and trait could not be
-#> estimated (no data up to the family, or a classification that cannot be matched); see `status` and
-#> `reason`.
+#> Warning in get_traits(example_taxa): 48 of 580 combinations of taxon and trait could not be
+#> estimated (no data up to the root, relatives too distant for the model, or a classification that
+#> cannot be matched); see `status` and `reason`.
 tr
-#> <btrets_traits> 16 taxa, 29 traits; max_level = family; reference 0.1.0 (COL26.10 XR)
-#>   185 of 195 combinations of taxon and trait estimated (from species 55, genus 108, family 22)
-#>   not estimable: 10
+#> <btrets_traits> 18 taxa, 140 traits; max_level = root, level = 0.95; reference 0.3.0 (COL26.10 XR)
+#>   532 of 580 combinations of taxon and trait estimated (from species 234, genus 246, family 42, order 10)
+#>   mean, sd and 95% prediction interval: from own records 349 (taken as known, sd = 0: 290), from relatives 183
+#>   not estimable: 48
 #>   not applicable (trait not defined for the broad group): 1
 #> Use as.data.frame() for the table, pivot_traits() for one row per taxon and cite_sources() for the sources.
 d <- as.data.frame(tr)
+d[d$taxon_id == "t02" & d$trait %in% c("cell_biovolume_um3", "colonial"),
+  c("trait", "value", "unit", "sd", "sd_scale", "lower", "upper", "match_level", "n_records")]
+#>                  trait    value       unit        sd sd_scale      lower    upper match_level
+#> 204 cell_biovolume_um3 79.65812        um3 0.4033844    log10 12.9006348 491.8686     species
+#> 290           colonial  1.00000 proportion 0.1722135   linear  0.6624678   1.0000     species
+#>     n_records
+#> 204         2
+#> 290         1
 d[d$taxon_id == "t12" & d$trait == "max_body_size",
-  c("modality", "value", "unit", "match_level", "match_name", "n_values")]
-#>     modality  value     unit match_level match_name n_values
-#> 666     tiny 0.0000 affinity      family   Baetidae        4
-#> 667    small 0.9375 affinity      family   Baetidae        4
-#> 668   medium 0.0625 affinity      family   Baetidae        4
-#> 669    large 0.0000 affinity      family   Baetidae        4
-d[d$taxon_id == "t02" & d$trait %in% c("cell_biovolume_um3", "colonial", "functional_group_padisak") &
-    (is.na(d$modality) | d$value > 0),
-  c("trait", "modality", "value", "unit", "match_level", "match_name")]
-#>                        trait modality    value       unit match_level             match_name
-#> 102       cell_biovolume_um3     <NA> 65.41667        um3     species Microcystis aeruginosa
-#> 157 functional_group_padisak        M  1.00000 proportion     species Microcystis aeruginosa
-#> 187                 colonial     <NA>  1.00000 proportion     species Microcystis aeruginosa
+  c("modality", "value", "sd", "lower", "upper", "match_level", "match_name")]
+#>      modality        value         sd     lower     upper match_level match_name
+#> 1373     tiny 0.0003123125 0.04299885 0.0000000 0.0845885      family   Baetidae
+#> 1374    small 0.8779614454 0.22377392 0.4393726 1.0000000      family   Baetidae
+#> 1375   medium 0.1212544006 0.22809650 0.0000000 0.5683153      family   Baetidae
+#> 1376    large 0.0004718415 0.13040594 0.0000000 0.2560628      family   Baetidae
 ```
 
-One row per taxon, for analyses of functional diversity, and the sources
-to cite:
+The SD grows with the levels between a taxon and its relatives. The
+maximum body length of a species of FISHMORPH is taken as known (one
+record per species); a species without data of the same genus, a new
+genus of the family and a new family of the order get larger SDs:
 
 ``` r
-wide <- pivot_traits(get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial",
-                                                          "voltinism"), max_level = "genus"))
-#> Warning in get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial", : 3 of 20 combinations of taxon and trait could
-#> not be estimated (no data up to the genus, or a classification that cannot be matched); see `status` and `reason`.
-wide[, -2]
-#>    taxon_id cell_biovolume_um3 colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
-#> 1       t01          260.00000        1                    NA                   NA                     NA
-#> 2       t02           65.41667        1                    NA                   NA                     NA
-#> 3       t03         1479.10077        0                    NA                   NA                     NA
-#> 4       t04        39250.00000        0                    NA                   NA                     NA
-#> 5       t05         8379.71027        0                    NA                   NA                     NA
-#> 6       t06                 NA       NA                     0                 0.00                   1.00
-#> 7       t07                 NA       NA                     0                 0.00                   1.00
-#> 8       t08                 NA       NA                     0                 0.00                   1.00
-#> 9       t09                 NA       NA                     0                 0.00                   1.00
-#> 10      t10                 NA       NA                     0                 0.00                   1.00
-#> 11      t11                 NA       NA                     0                 0.33                   0.67
-#> 12      t12                 NA       NA                    NA                   NA                     NA
-#> 13      t13                 NA       NA                    NA                   NA                     NA
-#> 14      t14                 NA       NA                     0                 1.00                   0.00
-#> 15      t15                 NA       NA                    NA                   NA                     NA
-#> 16      t16                 NA       NA                    NA                   NA                     NA
+fish <- data.frame(taxon_id = c("own", "species", "genus", "family"), broad_group = "fish",
+                   kingdom = "Animalia", phylum = "Chordata", class = "Teleostei", order = "Cypriniformes",
+                   family = c("Cyprinidae", "Cyprinidae", "Cyprinidae", "Nonexistidae"),
+                   genus = c("Barbus", "Barbus", "Nonexistus", NA),
+                   species = c("Barbus barbus", "Barbus nonexistens", "Nonexistus nonexistens", NA))
+f <- as.data.frame(get_traits(fish, traits = "max_body_length_cm"))
+f[, c("taxon_id", "value", "sd", "lower", "upper", "match_level", "uncertainty")]
+#>   taxon_id     value        sd      lower     upper match_level            uncertainty
+#> 1      own 120.00000 0.0000000 120.000000 120.00000     species                   none
+#> 2  species  38.87656 0.1833084  16.998474  88.91308       genus parameter;between_taxa
+#> 3    genus  18.85559 0.3130641   4.590351  77.45234      family parameter;between_taxa
+#> 4   family  13.83405 0.4325046   1.964518  97.41882       order parameter;between_taxa
+```
+
+One row per taxon, for analyses of functional diversity (the means, or
+their SDs), and the sources to cite:
+
+``` r
+tr3 <- get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial", "voltinism"))
+pivot_traits(tr3)[, -2]
+#>    taxon_id cell_biovolume_um3     colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
+#> 1       t01          260.00000 1.0000000000                    NA                   NA                     NA
+#> 2       t02           79.65812 1.0000000000                    NA                   NA                     NA
+#> 3       t03          918.97378 0.0007827746                    NA                   NA                     NA
+#> 4       t04        39623.22551 0.0000000000                    NA                   NA                     NA
+#> 5       t05         7156.72331 0.0034936623                    NA                   NA                     NA
+#> 6       t06                 NA           NA          0.000000e+00            0.0000000             1.00000000
+#> 7       t07                 NA           NA          0.000000e+00            0.0000000             1.00000000
+#> 8       t08                 NA           NA          0.000000e+00            0.0000000             1.00000000
+#> 9       t09                 NA           NA          0.000000e+00            0.0000000             1.00000000
+#> 10      t10                 NA           NA          0.000000e+00            0.0000000             1.00000000
+#> 11      t11                 NA           NA          0.000000e+00            0.3300000             0.67000000
+#> 12      t12                 NA           NA          7.569397e-04            0.3360094             0.66323371
+#> 13      t13                 NA           NA          4.068674e-05            0.3302762             0.66968310
+#> 14      t14                 NA           NA          0.000000e+00            1.0000000             0.00000000
+#> 15      t15                 NA           NA          3.883633e-01            0.5926184             0.01901834
+#> 16      t16                 NA           NA                    NA                   NA                     NA
+#> 17      t17                 NA           NA                    NA                   NA                     NA
+#> 18      t18                 NA           NA                    NA                   NA                     NA
+pivot_traits(tr3, what = "sd")[1:5, -2]
+#>   taxon_id cell_biovolume_um3  colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
+#> 1      t01          0.4033844 0.1722135                    NA                   NA                     NA
+#> 2      t02          0.4033844 0.1722135                    NA                   NA                     NA
+#> 3      t03          0.5740996 0.1373320                    NA                   NA                     NA
+#> 4      t04          0.4033844 0.1722135                    NA                   NA                     NA
+#> 5      t05          0.5729354 0.1378237                    NA                   NA                     NA
 cite_sources(tr)[, c("source_id", "licence", "n_values")]
-#>              source_id   licence n_values
-#> 1 amador_invertebrates CC BY 4.0       90
-#> 2    rimet_druart_2018 CC BY 4.0       95
+#>                 source_id    licence n_values
+#> 1    amador_invertebrates  CC BY 4.0      100
+#> 2            beisner_2021  CC BY 4.0        6
+#> 3             brosse_2021  CC BY 4.0       10
+#> 4   laplace_treyture_2021 etalab 2.0      245
+#> 5 obertegger_wallace_2023  CC BY 4.0       13
+#> 6           oliveira_2017  CC BY 4.0       17
+#> 7       rimet_druart_2018  CC BY 4.0       95
+#> 8        sarremejane_2020    CC0 1.0       51
+#> 9            trochet_2014  CC BY 4.0       15
 ```
 
 The vignette (`vignette("btrets")`) goes through the same workflow step
@@ -161,42 +213,77 @@ by step.
 
 ## Methods and decisions
 
-- **Nodes.** The values of every node of the taxonomy are computed when
-  the reference is built (`data-raw/` in the source repository): a
-  species node is the mean of its records (varieties and forms are
-  records of their species); a node of a higher rank is the mean of its
-  children with data, each child with the same weight, or, when none of
-  its children has data, the mean of the records identified at its rank
-  (“Genus sp.”). Means are geometric for continuous traits and
-  arithmetic for the others, so binary traits give proportions and
-  categorical and fuzzy-coded traits profiles that sum to 1 (the
-  affinities of each record are divided by their sum).
-- **Substitution.** `get_traits()` takes, for each taxon and trait, the
-  first node with data from the rank of the taxon up to `max_level`
-  (default `"family"`, a choice of the authors, not taken from a
-  reference). `match_level`, `n_values` and, for continuous traits,
-  `sd_log10` show how far and how variable the relatives are; the
-  uncertainty of the substitution is not quantified with intervals in
-  this version.
+- **Models.** For each trait, and each category or modality of the
+  categorical and fuzzy-coded traits, a hierarchical model is fitted to
+  the records of the sources when the reference is built (`data-raw/` in
+  the source repository): the value of a record (its log10 for the
+  continuous traits averaged with geometric means; 0 or 1, the indicator
+  of a category or the affinity for the others) is the sum of an
+  intercept and random effects of its kingdom, phylum, class, order,
+  family, genus and species, for the levels that add at least ten taxa
+  to the level above (the level above them with fewer has fixed
+  intercepts), plus the variation between records of a taxon when 30 or
+  more records repeat a taxon (otherwise the records of a taxon are
+  averaged and taken as known). The variances are fitted by REML, and
+  the estimates of the nodes and their conditional variances are the
+  BLUPs and Henderson’s prediction error variances, computed exactly on
+  the tree of the taxa (the same as lme4). A trait fed by several
+  sources pools their records.
+- **Predictions.** For a taxon, `get_traits()` takes the first node with
+  data from its own rank up (to `max_level`, by default the root): its
+  mean is the estimate of that node (the mean of its own records, for a
+  taxon with records), and its variance adds the conditional variance of
+  the node, the variance of each level below the node (its own genus and
+  species, when they have no data) and the variation between records of
+  a taxon. A relative across a level whose variation the data cannot
+  estimate gives no value. `sd`, `lower`, `upper` and `uncertainty`
+  carry this; the categories and modalities of a taxon sum to 1.
 - **Missing values.** A trait without data is never filled with zeros:
   it is a row with `value = NA`, `status` (`"not_estimable"` or
   `"not_applicable"`) and `reason`.
 - **Taxonomy.** Names are matched with the Catalogue of Life eXtended
   Release by `standardize_taxa()` (from *bmassa*), and nodes by level,
   name and kingdom.
-- **Sources.** Rimet and Druart (2018) for the phytoplankton (cell
-  dimensions and biovolume, colonies, motility, trophic mode, functional
-  groups of Reynolds, Padisák and Kruk, Brettum index weights), and a
-  compilation of fuzzy-coded traits of invertebrate genera (Tachet et
-  al. 2010, PondFX, Poff et al. 2006, other sources and expert
-  consultation). Rows of the sources that are not taxa (cysts, single
-  cells of colonial taxa, size groups) are left out; `data-raw/derived/`
-  lists every decision.
+- **Sources** (`cite_sources()`):
+  - phytoplankton: Rimet and Druart (2018) (cell dimensions and
+    biovolume, colonies, motility, trophic mode, functional groups of
+    Reynolds, Padisák and Kruk, Brettum index weights) and
+    Laplace-Treyture et al. (2021) (French water bodies: life form,
+    geometric forms, cell dimensions and biovolumes, size classes,
+    flagella, aerotopes and other structures, pigments, potential
+    toxins, reproduction, trophic state, functional groups);
+  - zooplankton: crustaceans of Canadian lakes (LakePulse, Beisner et
+    al. 2021: feeding type, lake zone, trophic group) and the 138 genera
+    of rotifers of Obertegger and Wallace (2023) (habitat, trophi,
+    lorica, foot, corona, feeding classifications);
+  - invertebrates: a compilation of fuzzy-coded traits of genera (Tachet
+    et al. 2010, PondFX, Poff et al. 2006, other sources and expert
+    consultation), for zooplankton and macroinvertebrates, and DISPERSE
+    (Sarremejane et al. 2020: dispersal traits of European aquatic
+    macroinvertebrates);
+  - fish: FISHMORPH (Brosse et al. 2021: maximum body length and nine
+    morphological ratios of 8 342 freshwater species);
+  - amphibians: AmphiBIO (Oliveira et al. 2017: ecology, size, life
+    history and development of 6 776 species) and the European
+    amphibians of Trochet et al. (2014) (size, eggs, larvae, clutch,
+    diets, locomotion).
+
+  Traits with the same definition in two sources are one trait (the cell
+  biovolume, flagella, trophic mode and functional groups of Padisák et
+  al. in the phytoplankton); traits coded with other classes or by
+  sources that compile the same literature are kept apart. Rows of the
+  sources that are not taxa (cysts, single cells of colonial taxa, size
+  groups, copepodids) are left out; `data-raw/derived/` lists every
+  decision.
 
 ## Status
 
 The values of `get_traits()` were checked against the original files of
-the sources, read and averaged by hand outside the package (two species,
-a genus with 16 species and two families: 9 of 9 values equal;
-`dev/validation/results.md`). Version 0.1.0, experimental and not on
-CRAN.
+the nine sources, read and averaged by hand outside the package
+(`dev/validation/results.md`). The fits of the models agree with lme4,
+and the estimates and variances of the nodes with lme4 and Henderson’s
+equations and with a dense calculation
+(`dev/validation/check_model.md`). Leaving out taxa one at a time, 95.1%
+of the values of 42 continuous traits fell inside their 95% intervals
+(`dev/validation/coverage_model.md`). Version 0.3.0, experimental and
+not on CRAN.

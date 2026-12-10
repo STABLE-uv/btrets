@@ -6,9 +6,12 @@ broad_group_levels <- c("phytoplankton", "bacterioplankton", "zooplankton", "mac
                         "fish", "amphibian")
 
 # Main ranks of the taxonomy, from the highest to the lowest (the columns of a
-# table of taxa), and the levels of the nodes of the reference, from the lowest.
+# table of taxa and the levels of the models), and the levels of the nodes of
+# the reference, from the lowest (the root holds all the taxa with data).
 main_ranks <- c("kingdom", "phylum", "class", "order", "family", "genus", "species")
-node_levels <- c("species", "genus", "family", "order", "class", "phylum")
+node_levels <- c("species", "genus", "family", "order", "class", "phylum", "kingdom", "root")
+level_plurals <- c(species = "species", genus = "genera", family = "families", order = "orders",
+                   class = "classes", phylum = "phyla", kingdom = "kingdoms")
 
 # Kingdoms of the prokaryotes in the COL XR and in other classifications.
 bacteria_kingdoms <- c("Bacteria", "Bacillati", "Fusobacteriati", "Pseudomonadati", "Thermotogati")

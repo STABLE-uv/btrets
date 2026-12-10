@@ -19,3 +19,7 @@ dev/*
 dev/validation/*
 !dev/validation/check_values.R
 !dev/validation/results.md
+!dev/validation/check_model.R
+!dev/validation/check_model.md
+!dev/validation/coverage_model.R
+!dev/validation/coverage_model.md

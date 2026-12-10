@@ -11,5 +11,45 @@ values derived from these data sets, under their own licences:
   and Poff et al. (2006), with expert revision. Unpublished data set, licence
   CC BY 4.0.
 
-The licence of the package (MIT) applies to its code. Cite the sources listed
-by cite_sources() when you use their values.
+* Laplace-Treyture C, Derot J, Prevost E, Le Mat A, Jamoneau A (2021).
+  Phytoplankton morpho-functional trait dataset from French water-bodies.
+  Scientific Data 8: 40. doi:10.1038/s41597-021-00814-0. Data file: Recherche
+  Data Gouv doi:10.15454/GJGIAH, version 2.0 (2021-02-15), Licence Ouverte /
+  Open Licence 2.0 (etalab 2.0).
+
+* Beisner BE, Paquette C, Barnett A, Finlay K, Hebert M-P (2021). Zooplankton
+  functional trait database for Canadian lakes (version 1). Zenodo
+  doi:10.5281/zenodo.6209170, licence CC BY 4.0.
+
+* Obertegger U, Wallace RL (2023). Trait-based research on Rotifera: the holy
+  grail or just messy? Water 15: 1459. doi:10.3390/w15081459. Supplementary
+  Table S2, licence CC BY 4.0.
+
+* Sarremejane R, Cid N, Stubbington R, et al. (2020). DISPERSE, a trait
+  database to assess the dispersal potential of European aquatic
+  macroinvertebrates. Scientific Data 7: 386. doi:10.1038/s41597-020-00732-7.
+  Data file: figshare doi:10.6084/m9.figshare.12417251.v1, CC0 1.0.
+
+* Brosse S, Charpin N, Su G, Toussaint A, Herrera-R GA, Tedesco PA,
+  Villeger S (2021). FISHMORPH: a global database on morphological traits of
+  freshwater fishes. Global Ecology and Biogeography 30: 2330-2336.
+  doi:10.1111/geb.13395. Data file: Rodare doi:10.14278/rodare.1316, version
+  1.1, licence CC BY 4.0.
+
+* Oliveira BF, Sao-Pedro VA, Santos-Barrera G, Penone C, Costa GC (2017).
+  AmphiBIO, a global database for amphibian ecological traits. Scientific
+  Data 4: 170123. doi:10.1038/sdata.2017.123. Data file: figshare
+  doi:10.6084/m9.figshare.4644424.v5, licence CC BY (stated in the article).
+
+* Trochet A, Moulherat S, Calvez O, Stevens V, Clobert J, Schmeller D (2014).
+  A database of life-history traits of European amphibians. Biodiversity Data
+  Journal 2: e4123. doi:10.3897/BDJ.2.e4123. Supplementary material 1, Zenodo
+  doi:10.3897/BDJ.2.e4123.suppl1, licence CC BY 4.0.
+
+The records were harmonised to the vocabulary of the package (trait
+identifiers, units, categories and fuzzy codes divided by their sum), their
+names matched with the Catalogue of Life eXtended Release, and the values of
+the nodes of the taxonomy computed from them; the scripts that do it are in
+data-raw/ of the source repository. The licence of the package (MIT) applies
+to its code. Cite the sources listed by cite_sources() when you use their
+values.

@@ -14,7 +14,8 @@ options(width = 90)
 
 This vignette goes through the workflow of *btrets* with the example list of
 the package, a mixed community of phytoplankton, zooplankton,
-macroinvertebrates and one fish, and explains the decisions behind each value.
+macroinvertebrates, a fish, an amphibian and a bacterium, and explains the
+decisions behind each value.
 
 ```{r setup}
 library(btrets)
@@ -48,30 +49,67 @@ example_taxa[, c("taxon_id", "broad_group", "scientific_name", "col_rank", "genu
 
 ```{r reference}
 get_reference()
-list_traits("phytoplankton")[, c("trait", "trait_type", "unit", "modalities")]
+lt <- list_traits()
+groups <- c("phytoplankton", "zooplankton", "macroinvertebrate", "fish", "amphibian")
+sapply(groups, function(g) table(factor(list_traits(g)$trait_type,
+                                        levels = c("continuous", "binary", "categorical", "fuzzy"))))
+lt[lt$trait %in% c("cell_biovolume_um3", "life_form", "trophi_type", "dispersal_strategy"),
+   c("trait", "trait_type", "unit", "modalities")]
 ```
 
 Traits are of four types: continuous (in their unit), binary (0 or 1 for a
-record, a proportion for a node), categorical (one category per record, the
-share of each category for a node) and fuzzy-coded (affinities of a record to
-each modality, divided by their sum so that each profile sums to 1).
+record, a probability for a taxon), categorical (one category per record, the
+probability of each category for a taxon) and fuzzy-coded (affinities of a
+record to each modality, divided by their sum so that each profile sums to
+1). Continuous traits are modelled on the log10 scale (their means are
+geometric), except ratios, counts and positions that can be 0, modelled on
+the linear scale (column `mean`):
+
+```{r means}
+table(lt$trait_type, lt$mean, useNA = "ifany")
+list_traits("fish")[, c("trait", "unit", "mean", "label")]
+```
+
+Some traits are fed by more than one source, when their definitions agree
+(`source_id` lists them): the records of both sources are pooled.
+
+```{r shared}
+lt[grepl(";", lt$source_id), c("trait", "source_id")]
+```
 
 ## 3. Coverage before values
 
 `check_coverage()` says, for each taxon and trait, from which level of the
-taxonomy the value would come, without returning the values. It is the place
-to decide `max_level`, the highest rank from which a value may be borrowed:
+taxonomy the value would come, without returning the values. By default
+(`max_level = "root"`, as in *bmassa*), a value can come from any relative:
+its uncertainty grows with the distance. A lower `max_level` leaves the taxa
+with distant relatives without values:
 
 ```{r coverage}
 check_coverage(example_taxa)
 check_coverage(example_taxa, max_level = "genus")
 ```
 
-With `max_level = "genus"`, the combinations of taxon and trait that took
-their value from a family become not estimable. The default, `"family"`, is a choice of the authors of the package, not a
-value taken from a reference.
+## 4. Means, standard deviations and where they come from
 
-## 4. Values and where they come from
+For each trait, and each category or modality of the categorical and
+fuzzy-coded traits, the reference holds a hierarchical model fitted to the
+records of the sources: the value of a record (its log10 for the traits with
+geometric means) is the sum of an intercept and random effects of its
+kingdom, phylum, class, order, family, genus and species, plus the variation
+between records of a taxon. The variance components show how the trait
+varies at each level:
+
+```{r components}
+cp <- get_reference()$components
+cp[cp$trait == "cell_biovolume_um3", c("level", "role", "df", "variance")]
+```
+
+Only the levels that add at least ten taxa to the level above have random
+effects (`role = "random"`); the level above them, when it holds fewer taxa,
+has fixed intercepts (`"fixed"`: here the phyla of the phytoplankton),
+and the variation between records of a taxon (`within`) is estimated when
+30 or more records repeat a taxon.
 
 ```{r get}
 tr <- get_traits(example_taxa)
@@ -79,33 +117,75 @@ tr
 d <- as.data.frame(tr)
 ```
 
-Each row carries the node its value comes from (`match_level`,
-`match_name`), the number of values averaged in that node (`n_values`) and the
-sources behind it. *Staurastrum gracile* (`t05`) has no record of its own: its
-cell biovolume is the geometric mean of the species of *Staurastrum* with
-data (`n_values` of them), and `sd_log10` gives the spread of those species on
-the log10 scale:
+Each row carries a mean (`value`), a standard deviation (`sd`, on the scale
+of the model given by `sd_scale`), a 95% prediction interval (`lower`,
+`upper`), the components of the SD (`uncertainty`), the node the value comes
+from (`match_level`, `match_name`), the records below it (`n_records`) and
+the sources. *Microcystis aeruginosa* (`t02`) has records of its own: its
+cell biovolume is the mean of its two records (65.4 and 97 um3, geometric
+mean 79.7), and its SD is that of a new record of the species: the variation
+between records of a taxon (between sources, varieties or forms), which this
+trait estimates. *Staurastrum gracile* (`t05`) has no record of its own: its
+value is the estimate of the genus *Staurastrum*, and its SD adds the
+variation between species of a genus:
 
 ```{r continuous}
-d[d$taxon_id == "t05" & d$trait == "cell_biovolume_um3",
-  c("value", "unit", "sd_log10", "match_level", "match_name", "n_values", "sources")]
+d[d$taxon_id %in% c("t02", "t05") & d$trait == "cell_biovolume_um3",
+  c("scientific_name", "value", "sd", "lower", "upper", "match_level", "n_records", "uncertainty")]
+```
+
+The further the relatives, the larger the SD. The maximum body length of
+FISHMORPH has one record per species, taken as known (`sd = 0`,
+`uncertainty = "none"`); a species without data of a genus with data, a new
+genus of the family and a new family of the order add, in turn, the
+variation between species, genera and families:
+
+```{r grows}
+fish <- data.frame(taxon_id = c("own", "species", "genus", "family"), broad_group = "fish",
+                   kingdom = "Animalia", phylum = "Chordata", class = "Teleostei", order = "Cypriniformes",
+                   family = c("Cyprinidae", "Cyprinidae", "Cyprinidae", "Nonexistidae"),
+                   genus = c("Barbus", "Barbus", "Nonexistus", NA),
+                   species = c("Barbus barbus", "Barbus nonexistens", "Nonexistus nonexistens", NA))
+f <- as.data.frame(get_traits(fish, traits = "max_body_length_cm"))
+f[, c("taxon_id", "value", "sd", "lower", "upper", "match_level", "uncertainty")]
 ```
 
 Categorical and fuzzy-coded traits give one row per category or modality,
-zeros included. *Centroptilum luteolum* (`t12`), with no data of its own nor
-of its genus, takes the profile of Baetidae: the mean of the genera of the
-family with data, each genus with the same weight:
+zeros included; the means of a taxon sum to 1, and each has its own SD.
+*Centroptilum luteolum* (`t12`), with no data of its own nor of its genus in
+the invertebrate traits, which are coded by genus (`lowest_level = "genus"`
+in `list_traits()`), takes the estimate of Baetidae, and its SDs add the
+variation between genera of a family:
 
 ```{r fuzzy}
 d[d$taxon_id == "t12" & d$trait == "max_body_size",
-  c("modality", "value", "match_level", "match_name", "n_values")]
+  c("modality", "value", "sd", "lower", "upper", "match_level", "match_name")]
 ```
+
+The frog *Pelophylax perezi* (`t17`) has data of its own in two sources. Its
+snout-to-vent length (Trochet et al. 2014) is the mean of two records
+(*Pelophylax grafi*, a synonym of *P. perezi* in the COL XR, counts as the
+same species), taken as known because that source gives one record per
+species; its foraging strata (AmphiBIO), whose variation between records of a
+species is estimated, have SDs:
+
+```{r amphibian}
+d[d$taxon_id == "t17" & d$trait %in% c("foraging_stratum", "snout_vent_length_mm"),
+  c("trait", "modality", "value", "sd", "n_records", "uncertainty", "sources")]
+```
+
+To carry the uncertainty to an analysis, draw each value from a normal
+distribution with mean `value` (its log10 on the log10 scale) and SD `sd`,
+cut at the bounds of the trait, and divide the draws of the categories of a
+taxon by their sum.
 
 ## 5. What cannot be estimated
 
-A trait without data up to `max_level` is never filled with zeros or with a
-substitute value: it is a row with `value = NA`, a `status` and a `reason`.
-`get_traits()` gives a single warning that summarizes them.
+A trait without data is never filled with zeros or with a substitute value:
+it is a row with `value = NA`, a `status` and a `reason`. A value also needs
+the variation of every level between the taxon and its relatives: the
+crustacean *Daphnia magna* gets no traits of rotifers, whose data hold a
+single phylum. `get_traits()` gives a single warning that summarizes them.
 
 ```{r missing}
 unique(d[d$status != "estimated", c("taxon_id", "scientific_name", "status", "reason")])
@@ -115,12 +195,13 @@ unique(d[d$status != "estimated", c("taxon_id", "scientific_name", "status", "re
 
 `pivot_traits()` gives one row per taxon and one column per trait, or per
 modality of categorical and fuzzy-coded traits, for analyses of functional
-diversity. Values that could not be estimated stay `NA`.
+diversity: the means, or their SDs or the bounds of their intervals
+(`what`). Values that could not be estimated stay `NA`.
 
 ```{r pivot}
-wide <- pivot_traits(get_traits(example_taxa, traits = c("cell_biovolume_um3", "voltinism"),
-                                max_level = "genus"))
-wide[wide$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"), -2]
+tr2 <- get_traits(example_taxa, traits = c("cell_biovolume_um3", "voltinism"))
+pivot_traits(tr2)[example_taxa$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"), -2]
+pivot_traits(tr2, what = "sd")[example_taxa$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"), -2]
 ```
 
 ## 7. Sources
@@ -136,19 +217,32 @@ writeLines(src$citation)
 
 ## How the reference is built
 
-The values of every node of the taxonomy are computed once, when the reference
-is built from the original files of the sources (scripts in `data-raw/` of the
-source repository). Rows of the sources that are not taxa (cysts, single cells
-of colonial taxa, size groups) are left out. Each name is matched with the
-COL XR by `standardize_taxa()`; names that the COL XR does not accept as
-species, and records compared with a species ("cf."), count as species of
-their genus without being matched by name. A species node is the mean of its
-records (varieties and forms are records of their species); a node of a
-higher rank is the mean of its children with data, each with the same weight,
-or, when none of its children has data, the mean of the records identified at
-its rank ("Genus sp."). Means are geometric for continuous traits and
-arithmetic for the others.
+The reference is built once from the original files of the sources (scripts
+in `data-raw/` of the source repository). Rows of the sources that are not
+taxa (cysts, single cells of colonial taxa, size groups, copepodids) are
+left out. Each name is matched with the COL XR by `standardize_taxa()`;
+names that the COL XR does not accept as species, and records compared with a
+species ("cf."), count as species of their genus without being matched by
+name. Varieties and forms are records of their species, and records coded at
+the level of a subfamily or tribe (in DISPERSE) records of their family.
+Every record has a path from the kingdom to the species: a rank missing in
+the middle of a classification is a node of its own, and a record identified
+above the species ("Genus sp.", or a genus coded as a whole) is a species of
+its own, unknown, of its taxon.
 
-The uncertainty of borrowing a value from relatives is shown by `match_level`,
-`n_values` and `sd_log10`, but it is not quantified with intervals in this
-version.
+The variance components of each model are fitted by REML, computing the
+restricted likelihood exactly on the tree of the taxa; the fits are those of
+lme4, which cannot fit the many categories whose records of a taxon never
+differ. The estimate of each node and its conditional variance (the BLUP of
+the path from the root and Henderson's prediction error variance) are also
+computed exactly on the tree; a node of the lowest level resolved by a trait
+keeps the mean of its own records. The categories and modalities of a trait
+are estimated with the same weights (those of their variances summed), so
+that they sum to 1 at every node.
+
+For a taxon matched to a node, the variance of the prediction is the
+conditional variance of the node, plus the variances of the levels below the
+node (its own genus and species, when they have no data), plus the
+variation between records of a taxon, when it is estimated. Leaving out taxa
+one at a time, about 95% of their values fell inside the 95% intervals
+predicted from their relatives (`dev/validation/` in the source repository).

@@ -2,15 +2,20 @@
 
 test_that("cite_sources() lists all the sources or those of a result", {
   all <- cite_sources()
-  expect_identical(all$source_id, c("amador_invertebrates", "rimet_druart_2018"))
-  expect_identical(all$licence, c("CC BY 4.0", "CC BY 4.0"))
+  expect_identical(all$source_id, c("amador_invertebrates", "beisner_2021", "brosse_2021",
+                                    "laplace_treyture_2021", "obertegger_wallace_2023", "oliveira_2017",
+                                    "rimet_druart_2018", "sarremejane_2020", "trochet_2014"))
+  expect_identical(all$licence[all$source_id %in% c("laplace_treyture_2021", "sarremejane_2020")],
+                   c("etalab 2.0", "CC0 1.0"))
   expect_true(all(is.na(all$n_values)))
   tr <- suppressWarnings(get_traits(example_taxa[1:5, ]))
   s <- cite_sources(tr)
-  expect_identical(s$source_id, "rimet_druart_2018")
-  # Five phytoplankton taxa: 19 traits each, minus those without data.
+  expect_identical(s$source_id, c("laplace_treyture_2021", "rimet_druart_2018"))
+  # Pairs of taxon and trait whose values rest on data of each source (a trait
+  # fed by both sources counts for both).
   d <- as.data.frame(tr)
-  n <- sum(!duplicated(paste(d$taxon_id, d$trait)) & d$status == "estimated")
-  expect_identical(s$n_values, n)
+  d <- d[d$status == "estimated" & !duplicated(paste(d$taxon_id, d$trait)), ]
+  n <- vapply(s$source_id, function(id) sum(grepl(id, d$sources, fixed = TRUE)), integer(1))
+  expect_identical(s$n_values, unname(n))
   expect_error(cite_sources(example_taxa), class = "btrets_error_input")
 })

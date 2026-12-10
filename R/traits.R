@@ -3,7 +3,8 @@
 #' Traits available in the reference
 #'
 #' `list_traits()` describes the traits of the reference: their type, unit,
-#' the broad groups they are defined for, their modalities and their source.
+#' mean, the broad groups they are defined for, their modalities, their
+#' sources and how their model resolves the taxa.
 #'
 #' @param broad_group `NULL` (default: all traits) or one broad group
 #'   (`"phytoplankton"`, `"bacterioplankton"`, `"zooplankton"`,
@@ -13,17 +14,26 @@
 #'
 #' @return A data frame with one row per trait, in the order of the reference:
 #'   `trait`, `trait_type` (`"continuous"`, `"binary"`, `"categorical"` or
-#'   `"fuzzy"`), `unit` of the values that [get_traits()] returns, `broad_groups`
-#'   (separated by `;`), `modalities` (categories or fuzzy modalities,
-#'   separated by `;`; `NA` for continuous and binary traits), `label`,
-#'   `definition`, `source_id`, and the number of species and genera with data
-#'   (`n_species`, `n_genera`). Zero rows if no trait is defined for
+#'   `"fuzzy"`), `unit` of the values that [get_traits()] returns, `mean`
+#'   (continuous traits: `"geometric"`, modelled on the log10 scale, or
+#'   `"arithmetic"`, on the linear scale, for ratios, counts and positions that
+#'   can be 0; `NA` for the other traits, whose values are proportions or
+#'   affinities on the linear scale), `broad_groups` (separated by `;`),
+#'   `modalities` (categories or fuzzy modalities, separated by `;`; `NA` for
+#'   continuous and binary traits), `label`, `definition`, `source_id` (the
+#'   sources that feed the trait, separated by `;`), `lowest_level` (the lowest
+#'   taxonomic level that the data of the trait resolve: below it, a taxon takes
+#'   the value of its node at that level, as the species of a trait coded by
+#'   genus), `within_taxon` (whether the variation between records of a taxon
+#'   is estimated, or the records of a taxon are taken as known), and the
+#'   number of records, species and genera with data (`n_records`,
+#'   `n_species`, `n_genera`). Zero rows if no trait is defined for
 #'   `broad_group`.
 #'
 #' @export
 #' @examples
 #' list_traits("phytoplankton")[, c("trait", "trait_type", "unit", "n_species")]
-#' list_traits("macroinvertebrate")[, c("trait", "modalities")]
+#' list_traits("macroinvertebrate")[, c("trait", "lowest_level", "modalities")]
 list_traits <- function(broad_group = NULL, reference = get_reference()) {
   if (!is.null(broad_group)) check_choice(broad_group, broad_group_levels)
   check_reference(reference)
@@ -33,10 +43,12 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
     v <- m$modality[m$trait == t]
     if (length(v)) paste(v[order(m$position[m$trait == t])], collapse = ";") else NA_character_
   }, character(1), USE.NAMES = FALSE)
-  out <- data.frame(trait = tr$trait, trait_type = tr$trait_type, unit = tr$unit,
+  out <- data.frame(trait = tr$trait, trait_type = tr$trait_type, unit = tr$unit, mean = tr$mean,
                     broad_groups = tr$broad_groups, modalities = mods, label = tr$label,
                     definition = tr$definition, source_id = tr$source_id,
-                    n_species = tr$n_species, n_genera = tr$n_genera, stringsAsFactors = FALSE)
+                    lowest_level = tr$lowest_level, within_taxon = tr$within_taxon,
+                    n_records = tr$n_records, n_species = tr$n_species, n_genera = tr$n_genera,
+                    stringsAsFactors = FALSE)
   if (!is.null(broad_group)) out <- out[trait_applies(out$broad_groups, broad_group), , drop = FALSE]
   rownames(out) <- NULL
   out
@@ -44,11 +56,13 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 
 #' Traits of a list of taxa
 #'
-#' `get_traits()` gives the traits of each taxon of `taxa` from the reference
-#' of the package: the values of its own node of the taxonomy or, when it has
-#' no data for a trait, those of its closest relatives with data (its genus,
-#' then its family...), up to `max_level`. Every value comes with the level and
-#' name of the node it was taken from and the sources behind it.
+#' `get_traits()` gives the traits of each taxon of `taxa` from the
+#' hierarchical models of the reference: for each trait, a mean and a standard
+#' deviation, and a prediction interval, from the taxon's own records or, when
+#' it has none, from its closest relatives with data (its genus, then its
+#' family...). The further the relatives, the larger the standard deviation.
+#' Every value comes with the level and name of the node it was taken from and
+#' the sources behind it.
 #'
 #' @param taxa A data frame with one row per taxon: `taxon_id` (unique; text
 #'   or numbers), `broad_group` (`"phytoplankton"`, `"bacterioplankton"`,
@@ -61,10 +75,12 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' @param traits `NULL` (default: for each taxon, the traits defined for its
 #'   broad group) or a character vector of traits (see [list_traits()]).
 #' @param max_level Highest taxonomic level from which values may be taken:
-#'   `"species"`, `"genus"`, `"family"` (default), `"order"`, `"class"` or
-#'   `"phylum"`. The default was chosen by the authors of the package and is
-#'   not taken from a reference: the further up, the more taxa get values and
-#'   the more different the relatives they come from.
+#'   `"species"`, `"genus"`, `"family"`, `"order"`, `"class"`, `"phylum"`,
+#'   `"kingdom"` or `"root"` (default: no limit, as in bmassa; the root is all
+#'   the taxa with data for the trait). The standard deviation already grows
+#'   with the levels taken from relatives; a lower `max_level` leaves the
+#'   taxa with distant relatives without values.
+#' @param level Level of the prediction intervals (default 0.95).
 #' @param reference Reference tables, from [get_reference()] (default).
 #'
 #' @return A data frame of class `btrets_traits` with one row per taxon,
@@ -75,58 +91,120 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #'   * `trait`, `trait_type` (`"continuous"`, `"binary"`, `"categorical"` or
 #'     `"fuzzy"`) and `modality` (category or fuzzy modality; `NA` for
 #'     continuous and binary traits).
-#'   * `value`: for continuous traits, the geometric mean of the node, in
-#'     `unit`; for binary traits, the proportion of the values averaged in the
-#'     node that have the trait (0 or 1 for a species with a single record);
-#'     for categorical traits, the proportion of the values in each category;
-#'     for fuzzy-coded traits, the affinity for each modality (they sum to 1).
-#'   * `unit`: `"um"`, `"um2"`, `"um3"`, `"cells"`, `"proportion"` or
-#'     `"affinity"`.
-#'   * `sd_log10`: for continuous traits, the standard deviation of the log10
-#'     of the values averaged in the node (`NA` with a single value, and for
-#'     the other traits).
+#'   * `value`: the mean predicted for the taxon. For continuous traits, in
+#'     `unit`: the geometric mean (`sd_scale = "log10"`: \eqn{10^\eta}{10^eta})
+#'     or the arithmetic mean, as given by `mean` in [list_traits()]; for
+#'     binary traits, the probability that the taxon has the trait; for
+#'     categorical traits, the probability of each category; for fuzzy-coded
+#'     traits, the affinity for each modality (the categories and modalities of
+#'     a taxon sum to 1).
+#'   * `unit`: the unit of the trait (see [list_traits()]): a unit of measure
+#'     (such as `"um3"`, `"mm"`, `"g"` or `"years"`), `"count"` or `"ratio"`
+#'     for continuous traits; `"proportion"` for binary and categorical
+#'     traits; `"affinity"` for fuzzy-coded traits.
+#'   * `sd`, `sd_scale`: the standard deviation of the prediction, on the scale
+#'     of the model: `"log10"` (the SD of the log10 of the value) for the
+#'     continuous traits averaged with geometric means, `"linear"` (in `unit`,
+#'     or as a proportion or affinity) for the others.
+#'   * `lower`, `upper`, `level`: the prediction interval at `level`, in
+#'     `unit` (cut at 0 for continuous traits on the linear scale, and at 0 and
+#'     1 for proportions and affinities).
+#'   * `interval` (`"prediction"`) and `uncertainty`: the components in `sd`,
+#'     separated by `;`: `"parameter"` (the estimate of the node, smaller the
+#'     more records below it), `"between_taxa"` (the variation of the levels
+#'     below the node: the taxon's own genus, species... when they have no
+#'     data), `"within_taxon"` (the variation between records of a taxon:
+#'     varieties, subspecies, sources); `"none"` when the value of the sources
+#'     is taken as known (see Details).
 #'   * `match_level`, `match_name`: level and name of the node the value comes
 #'     from (`match_level` above the rank of the taxon: the value of its
-#'     relatives).
-#'   * `n_values`: number of values averaged in the node (records in a species
-#'     node; child nodes with data in the others, or the records identified at
-#'     the rank of the node when none of its children has data).
+#'     relatives; `"root"`, `"all"`: all the taxa with data for the trait).
+#'   * `n_records`: records of the sources below the node.
 #'   * `resolution`: taxonomic levels at which the sources resolved the data
-#'     below the node (separated by `;`; `"unknown"` for data from expert
-#'     consultation).
+#'     below the node (separated by `;`; `"tribe"` and `"subfamily"` for data
+#'     coded at those levels, which are records of their family; `"unknown"`
+#'     for data from expert consultation).
 #'   * `sources`: `source_id` of the sources below the node (see
 #'     [cite_sources()]).
 #'   * `status`: `"estimated"`, `"not_estimable"` (no data for the taxon or its
-#'     relatives up to `max_level`, or a classification that cannot be matched)
-#'     or `"not_applicable"` (trait not defined for the broad group of the
+#'     relatives up to `max_level`, a classification that cannot be matched,
+#'     or relatives too distant for the model: see Details) or
+#'     `"not_applicable"` (trait not defined for the broad group of the
 #'     taxon); `reason` says why a value is missing.
 #'
-#'   The settings (`max_level`, version of the reference) are in the attribute
-#'   `"settings"`. Zero rows of `taxa` give zero rows with these columns.
+#'   The settings (`max_level`, `level`, version of the reference) are in the
+#'   attribute `"settings"`. Zero rows of `taxa` give zero rows with these
+#'   columns.
 #'
 #' @details
-#' The values of the nodes are computed when the reference is built (see
-#' [get_reference()]): a species node is the mean of its records, and a node
-#' of a higher rank is the mean of its children with data, each child with the
-#' same weight. For a taxon, `get_traits()` takes, for each trait, the first
+#' **Model.** For each trait, and each category or modality of the
+#' categorical and fuzzy-coded traits, the reference holds a hierarchical
+#' model fitted to the records of the sources, as the models of typical masses
+#' of bmassa:
+#' \deqn{y = \mu + a_{kingdom} + a_{phylum} + \dots + a_{species} + e}{y = mu + a_kingdom + a_phylum + ... + a_species + e}
+#' with \eqn{y} the log10 of the value (traits averaged with geometric means),
+#' the value (those averaged with arithmetic means), 0 or 1 (binary traits),
+#' the indicator of a category, or the affinity of a record divided by its
+#' sum (fuzzy-coded traits); random intercepts
+#' \eqn{a_\ell \sim N(0, \sigma^2_\ell)}{a_l ~ N(0, s2_l)} for the levels with
+#' at least ten taxa more than the level above; fixed intercepts for the
+#' lowest level above them that holds fewer (such as the three orders of
+#' amphibians); and \eqn{e \sim N(0, \sigma^2_{within})}{e ~ N(0, s2_within)},
+#' the variation between records of a taxon, when thirty or more records
+#' repeat a taxon (otherwise the records of a taxon are averaged and taken as
+#' known).
+#' The variances were fitted by REML (see [get_reference()]). For a
+#' taxon matched to node \eqn{j}, the trait is predicted as
+#' \deqn{y \sim N(\eta_j,\ \tau^2), \quad \tau^2 = V_j + \sum_{\ell\ \mathrm{missing}} \sigma^2_\ell + \sigma^2_{within}}{y ~ N(eta_j, tau^2), tau^2 = V_j + sum(s2_l, missing levels) + s2_within}
+#' where \eqn{\eta_j} is the estimate of the node (the path from the root: the
+#' fixed intercepts plus the random effects of the node and its ancestors; for
+#' a taxon with records of its own, see below), \eqn{V_j} its conditional
+#' variance and the sum runs over the random levels below the node (the
+#' taxon's own genus and species, when they have no data).
+#' `value` is \eqn{\eta_j}{eta_j} (\eqn{10^{\eta_j}}{10^eta_j} on the log10
+#' scale), `sd` is \eqn{\tau}{tau} and the interval
+#' \eqn{\eta_j \pm z\tau}{eta_j +/- z tau} (back-transformed on the log10
+#' scale). The categories and modalities have models of their own: their
+#' means, kept between 0 and 1, are divided by their sum (a change of a few
+#' hundredths at most), and their SDs are those of each model.
+#'
+#' A taxon with records of its own, at the lowest level resolved by the data
+#' of the trait (`lowest_level` in [list_traits()]: the species, or the genus
+#' of a trait coded by genus), keeps the mean of its \eqn{n} records, with
+#' \eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n}: its SD is that of a
+#' new record of the taxon. Where the variation between records of a taxon is
+#' not estimated (most sources give one record per taxon), the records are
+#' taken as known: `sd = 0` and `uncertainty = "none"`. The model gives the
+#' values of the other taxa, from their relatives. The levels below
+#' `lowest_level` add nothing: a species of a genus coded as a whole takes the
+#' value of its genus.
+#'
+#' **Matching.** For a taxon, `get_traits()` takes, for each trait, the first
 #' node with data from its own rank up to `max_level`. Nodes are matched by
 #' level, name and kingdom; without a kingdom, a name present in several
 #' kingdoms is not matched (`"not_estimable"`). A missing value in the
-#' classification of a taxon only skips that level.
+#' classification of a taxon only skips that level (it is then one of the
+#' missing levels of the sum). A value needs the variances of the levels it
+#' crosses: a taxon whose node at the level with fixed intercepts is not in the
+#' data (a fish of a class without data), or that crosses a level with too few
+#' taxa to estimate its variance, is `"not_estimable"`.
+#'
+#' **Simulation.** To carry the uncertainty to an analysis, draw each value
+#' from a normal distribution with mean \eqn{\eta_j} (the log10 of `value` on
+#' the log10 scale) and SD `sd`, cut at the bounds of the trait; draw the
+#' categories and modalities of a taxon and divide them by their sum. The
+#' draws of different taxa that share a node are correlated; this table does
+#' not hold those correlations.
 #'
 #' @section Missing values and zeros:
 #' A value of 0 (a binary trait absent, a category or modality without
 #' affinity) is a datum, not a missing value. Traits without data are never
 #' filled with zeros: they are rows with `value = NA`, `status` and `reason`.
 #'
-#' @section Assumptions:
-#' A taxon without data shares the traits of its relatives (the mean of the
-#' children of the node), and every child weighs the same whatever the number
-#' of species below it. The uncertainty of this substitution is not
-#' quantified: `match_level`, `n_values` and `sd_log10` (or the spread of the
-#' proportions) show how far and how variable the relatives are.
-#'
 #' @references
+#' Henderson CR (1975). Best linear unbiased estimation and prediction under a
+#' selection model. *Biometrics* 31: 423-447. \doi{10.2307/2529430}
+#'
 #' Rimet F, Druart J-C (2018). A trait database for Phytoplankton of temperate
 #' lakes. *Annales de Limnologie - International Journal of Limnology* 54: 18.
 #' \doi{10.1051/limn/2018009}
@@ -160,33 +238,38 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' tr
 #' d <- as.data.frame(tr)
 #' d[d$taxon_id == "t02" & d$trait %in% c("cell_biovolume_um3", "colonial"),
-#'   c("trait", "value", "unit", "match_level", "match_name", "n_values")]
+#'   c("trait", "value", "sd", "sd_scale", "lower", "upper", "match_level")]
+#' # The SD grows when the value comes from relatives:
+#' d[d$trait == "max_body_length_cm" & d$status == "estimated",
+#'   c("scientific_name", "value", "sd", "match_level", "uncertainty")]
 #' # Only from the taxa themselves or their genus:
 #' tr_genus <- get_traits(example_taxa, traits = "max_body_size", max_level = "genus")
 #' unique(as.data.frame(tr_genus)[, c("taxon_id", "match_level", "status")])
-get_traits <- function(taxa, traits = NULL, max_level = "family", reference = get_reference()) {
+get_traits <- function(taxa, traits = NULL, max_level = "root", level = 0.95, reference = get_reference()) {
   check_data_frame(taxa)
   check_reference(reference)
   check_choice(max_level, node_levels)
+  check_level(level)
   if (!is.null(traits)) check_traits_arg(traits, reference)
   tx <- check_taxa_table(taxa)
   m <- match_taxa_traits(tx, traits, max_level, reference)
-  out <- expand_values(m, reference)
+  out <- expand_values(m, level, reference)
   if ("scientific_name" %in% names(tx)) {
     out <- cbind(out[c("taxon_id", "broad_group")],
                  scientific_name = tx$scientific_name[match(out$taxon_id, tx$taxon_id)],
                  out[setdiff(names(out), c("taxon_id", "broad_group"))], stringsAsFactors = FALSE)
   }
   rownames(out) <- NULL
-  attr(out, "settings") <- list(max_level = max_level, data_version = reference$info$data_version,
+  attr(out, "settings") <- list(max_level = max_level, level = level,
+                                data_version = reference$info$data_version,
                                 col_release = reference$info$col_release)
   class(out) <- c("btrets_traits", "data.frame")
   n_ne <- sum(m$status == "not_estimable")
   if (n_ne > 0L) {
     warn_not_estimable(sprintf(paste(
       "%d of %d combinations of taxon and trait could not be estimated (no data up to the %s,",
-      "or a classification that cannot be matched); see `status` and `reason`."),
-      n_ne, sum(m$status != "not_applicable"), max_level))
+      "relatives too distant for the model, or a classification that cannot be matched);",
+      "see `status` and `reason`."), n_ne, sum(m$status != "not_applicable"), max_level))
   }
   out
 }
@@ -197,9 +280,9 @@ print.btrets_traits <- function(x, ...) {
   d <- as.data.frame(x)
   s <- attr(x, "settings")
   pairs <- d[!duplicated(paste(d$taxon_id, d$trait, sep = "\u001f")), , drop = FALSE]
-  cat(sprintf("<btrets_traits> %d taxa, %d traits; max_level = %s; reference %s (%s)\n",
+  cat(sprintf("<btrets_traits> %d taxa, %d traits; max_level = %s, level = %s; reference %s (%s)\n",
               length(unique(d$taxon_id)), length(unique(stats::na.omit(d$trait))), s$max_level,
-              s$data_version, s$col_release))
+              format(s$level), s$data_version, s$col_release))
   est <- pairs$status == "estimated"
   lv <- table(factor(pairs$match_level[est], levels = node_levels))
   lv <- lv[lv > 0]
@@ -207,6 +290,12 @@ print.btrets_traits <- function(x, ...) {
               sum(pairs$status != "not_applicable"),
               if (length(lv)) paste0(" (from ", paste(sprintf("%s %d", names(lv), as.integer(lv)),
                                                       collapse = ", "), ")") else ""))
+  if (any(est)) {
+    u <- pairs$uncertainty[est]
+    rel <- grepl("between_taxa", u, fixed = TRUE)
+    cat(sprintf(paste("  mean, sd and %s%% prediction interval: from own records %d (taken as known, sd = 0: %d),",
+                      "from relatives %d\n"), format(100 * s$level), sum(!rel), sum(u == "none"), sum(rel)))
+  }
   if (any(pairs$status == "not_estimable")) {
     cat(sprintf("  not estimable: %d\n", sum(pairs$status == "not_estimable")))
   }
@@ -309,18 +398,25 @@ match_taxa_traits <- function(tx, traits, max_level, reference) {
   if (n == 0L) {
     return(empty_match())
   }
-  # Pairs of taxon and trait.
+  # Pairs of taxon and trait: with `traits = NULL`, the traits defined for the
+  # broad group of each taxon (one row with trait NA when there are none);
+  # otherwise every trait asked for, with whether it applies.
   sel <- if (is.null(traits)) tr$trait else tr$trait[tr$trait %in% traits]
-  rows <- lapply(seq_len(n), function(i) {
-    ok <- trait_applies(tr$broad_groups[match(sel, tr$trait)], tx$broad_group[i])
-    if (is.null(traits)) {
-      if (any(ok)) data.frame(i = i, trait = sel[ok], applies = TRUE, stringsAsFactors = FALSE) else
-        data.frame(i = i, trait = NA_character_, applies = FALSE, stringsAsFactors = FALSE)
-    } else {
-      data.frame(i = i, trait = sel, applies = ok, stringsAsFactors = FALSE)
-    }
+  groups <- unique(tx$broad_group)
+  ok_by_group <- lapply(stats::setNames(groups, groups), function(g) {
+    trait_applies(tr$broad_groups[match(sel, tr$trait)], g)
   })
-  p <- do.call(rbind, rows)
+  ok <- ok_by_group[tx$broad_group]
+  if (is.null(traits)) {
+    n_ok <- vapply(ok, sum, integer(1))
+    p <- data.frame(i = rep(seq_len(n), pmax(n_ok, 1L)),
+                    trait = unlist(lapply(ok, function(o) if (any(o)) sel[o] else NA_character_),
+                                   use.names = FALSE),
+                    applies = rep(n_ok > 0L, pmax(n_ok, 1L)), stringsAsFactors = FALSE)
+  } else {
+    p <- data.frame(i = rep(seq_len(n), each = length(sel)), trait = rep(sel, times = n),
+                    applies = unlist(ok, use.names = FALSE), stringsAsFactors = FALSE)
+  }
   p$taxon_id <- tx$taxon_id[p$i]
   p$broad_group <- tx$broad_group[p$i]
   p$node <- NA_integer_
@@ -331,37 +427,48 @@ match_taxa_traits <- function(tx, traits, max_level, reference) {
                      ifelse(is.na(p$trait),
                             sprintf("no traits for the broad group '%s' in the reference", p$broad_group),
                             sprintf("trait not defined for the broad group '%s'", p$broad_group)))
-  # Rank of each taxon: its lowest level with a name.
+  # Rank of each taxon: its lowest level with a name (the kingdom at most).
+  ranked <- setdiff(node_levels, "root")
   own <- rep(NA_integer_, n)
-  for (k in rev(seq_along(node_levels))) own[!is.na(tx[[node_levels[k]]])] <- k
+  for (k in rev(seq_along(ranked))) own[!is.na(tx[[ranked[k]]])] <- k
   top <- match(max_level, node_levels)
-  key_full <- paste(nodes$trait, nodes$level, nodes$name, nodes$kingdom, sep = "\u001f")
-  key_name <- paste(nodes$trait, nodes$level, nodes$name, sep = "\u001f")
+  keys <- node_keys(nodes)
   todo <- which(p$applies)
   no_rank <- todo[is.na(own[p$i[todo]])]
-  p$reason[no_rank] <- "no rank below the kingdom in the classification"
+  p$reason[no_rank] <- "no classification"
   above <- todo[!is.na(own[p$i[todo]]) & own[p$i[todo]] > top]
   p$reason[above] <- sprintf("identified to %s, above `max_level` (%s)", node_levels[own[p$i[above]]],
                              max_level)
-  todo <- setdiff(todo, c(no_rank, above))
+  todo <- todo[!todo %in% c(no_rank, above)]
   homonym <- rep(FALSE, nrow(p))
   other_kingdom <- rep(NA_character_, nrow(p))
   for (k in seq_len(top)) {
     if (!length(todo)) break
     lv <- node_levels[k]
+    if (lv == "root") {
+      hit <- keys$root[p$trait[todo]]
+      done <- todo[!is.na(hit)]
+      p$node[done] <- hit[!is.na(hit)]
+      p$match_level[done] <- "root"
+      p$match_name[done] <- "all"
+      p$status[done] <- "estimated"
+      p$reason[done] <- NA_character_
+      todo <- todo[is.na(hit)]
+      next
+    }
     cand <- todo[own[p$i[todo]] <= k & !is.na(tx[[lv]][p$i[todo]])]
     if (!length(cand)) next
     nm <- tx[[lv]][p$i[cand]]
     kg <- tx$kingdom[p$i[cand]]
     hit <- rep(NA_integer_, length(cand))
     with_k <- !is.na(kg)
-    hit[with_k] <- match(paste(p$trait[cand[with_k]], lv, nm[with_k], kg[with_k], sep = "\u001f"), key_full)
+    hit[with_k] <- lookup_nodes(keys, lv, "full", paste(p$trait[cand[with_k]], nm[with_k], kg[with_k],
+                                                        sep = "\u001f"))
     # Without a kingdom, the name must be unique across kingdoms.
     if (any(!with_k)) {
-      kn <- paste(p$trait[cand[!with_k]], lv, nm[!with_k], sep = "\u001f")
-      cnt <- table(key_name)[kn]
-      m1 <- match(kn, key_name)
-      multi <- !is.na(cnt) & cnt > 1L
+      kn <- paste(p$trait[cand[!with_k]], nm[!with_k], sep = "\u001f")
+      m1 <- lookup_nodes(keys, lv, "name", kn)
+      multi <- !is.na(m1) & keys$repeated[m1]
       homonym[cand[!with_k][multi]] <- TRUE
       m1[multi] <- NA_integer_
       hit[!with_k] <- m1
@@ -369,7 +476,7 @@ match_taxa_traits <- function(tx, traits, max_level, reference) {
     # A name in another kingdom only: reported, not used.
     miss_k <- which(is.na(hit) & with_k)
     if (length(miss_k)) {
-      alt <- match(paste(p$trait[cand[miss_k]], lv, nm[miss_k], sep = "\u001f"), key_name)
+      alt <- lookup_nodes(keys, lv, "name", paste(p$trait[cand[miss_k]], nm[miss_k], sep = "\u001f"))
       found <- !is.na(alt)
       other_kingdom[cand[miss_k][found]] <- sprintf("%s %s is in the kingdom %s in the reference, not %s",
                                                      lv, nm[miss_k][found], nodes$kingdom[alt[found]],
@@ -381,7 +488,7 @@ match_taxa_traits <- function(tx, traits, max_level, reference) {
     p$match_name[done] <- nodes$name[hit[!is.na(hit)]]
     p$status[done] <- "estimated"
     p$reason[done] <- NA_character_
-    todo <- setdiff(todo, done)
+    if (length(done)) todo <- todo[!todo %in% done]
   }
   if (length(todo)) {
     r <- sprintf("no data for the taxon or its relatives up to the %s", max_level)
@@ -391,7 +498,118 @@ match_taxa_traits <- function(tx, traits, max_level, reference) {
                                                       " (check the classification with standardize_taxa())"))
     p$reason[todo] <- r
   }
+  # A value needs the variances of the levels below the node: a level crossed
+  # whose variation the data cannot estimate (the level with fixed
+  # intercepts, or one with too few taxa) leaves the pair without value.
+  est <- which(p$status == "estimated")
+  if (length(est)) {
+    ml <- model_lookup(reference)
+    bad <- ml$cross_bad[cbind(match(p$trait[est], rownames(ml$cross_bad)), match(p$match_level[est], node_levels))]
+    no <- est[!is.na(bad) | !nodes$estimable[p$node[est]]]
+    if (length(no)) {
+      bl <- bad[match(no, est)]
+      given <- !is.na(bl) & !is.na(tx[cbind(p$i[no], match(ifelse(is.na(bl), "kingdom", bl), names(tx)))])
+      p$reason[no] <- ifelse(is.na(bl), "the relatives with data are too distant for the model of the trait",
+                             sprintf("its %s is %s, and the data of the trait cannot estimate the variation between %s",
+                                     bl, ifelse(given, "not in the data of the trait", "not given"),
+                                     level_plurals[bl]))
+      p$status[no] <- "not_estimable"
+      p$node[no] <- NA_integer_
+      p$match_level[no] <- NA_character_
+      p$match_name[no] <- NA_character_
+    }
+  }
   p[c("taxon_id", "broad_group", "trait", "node", "match_level", "match_name", "status", "reason")]
+}
+
+# Models of the reference, by trait and by model (trait and modality), for
+# the predictions: the roles of the levels, the variance of the levels below
+# each level of match (the random ones) and of the records of a taxon, and the
+# highest level below each level of match whose variation the data cannot
+# estimate. Computed once per session for a table of components, as
+# node_keys().
+model_lookup <- function(reference) {
+  comp <- reference$components
+  if (!identical(node_keys_memory$components, comp)) {
+    key <- paste(comp$trait, ifelse(is.na(comp$modality), "", comp$modality), sep = "\u001f")
+    models <- unique(key)
+    first <- !duplicated(paste(comp$trait, comp$level))
+    traits <- unique(comp$trait)
+    role <- matrix(NA_character_, length(traits), length(main_ranks) + 1L,
+                   dimnames = list(traits, c(main_ranks, "within")))
+    role[cbind(match(comp$trait[first], traits), match(comp$level[first], colnames(role)))] <- comp$role[first]
+    variance <- matrix(NA_real_, length(models), length(main_ranks) + 1L,
+                       dimnames = list(models, c(main_ranks, "within")))
+    variance[cbind(match(key, models), match(comp$level, colnames(variance)))] <- comp$variance
+    trait_of <- comp$trait[match(models, key)]
+    below <- lapply(node_levels, function(l) {
+      if (l == "root") main_ranks else main_ranks[seq_along(main_ranks) > match(l, main_ranks)]
+    })
+    is_random <- role[trait_of, main_ranks, drop = FALSE] == "random"
+    v <- variance[, main_ranks, drop = FALSE]
+    v[!is_random] <- 0
+    missing_var <- vapply(below, function(b) rowSums(v[, b, drop = FALSE]), numeric(length(models)))
+    missing_var <- matrix(missing_var, nrow = length(models), dimnames = list(models, node_levels))
+    between <- vapply(below, function(b) rowSums(role[, b, drop = FALSE] == "random") > 0L, logical(length(traits)))
+    between <- matrix(between, nrow = length(traits), dimnames = list(traits, node_levels))
+    cross_bad <- vapply(below, function(b) {
+      if (!length(b)) return(rep(NA_character_, length(traits)))
+      apply(role[, b, drop = FALSE], 1L, function(r) {
+        w <- which(r %in% c("none", "fixed"))
+        if (length(w)) b[min(w)] else NA_character_
+      })
+    }, character(length(traits)))
+    cross_bad <- matrix(cross_bad, nrow = length(traits), dimnames = list(traits, node_levels))
+    within <- variance[, "within"]
+    within[is.na(within)] <- 0
+    node_keys_memory$model <- list(models = models, missing_var = missing_var, within = within,
+                                   within_role = role[, "within"], between = between,
+                                   cross_bad = cross_bad)
+    node_keys_memory$components <- comp
+  }
+  node_keys_memory$model
+}
+
+# Keys of the nodes for the matching, by level: `idx` (rows of the nodes of
+# the level), `full` (trait, name and kingdom) and `name` (trait and name),
+# with `repeated` (names found in several kingdoms, by row of the nodes).
+# Computed once per session for a table of nodes: the reference of the package
+# keeps the same table between calls, so identical() compares two pointers.
+node_keys_memory <- new.env(parent = emptyenv())
+node_keys <- function(nodes) {
+  if (!identical(node_keys_memory$nodes, nodes)) {
+    name <- paste(nodes$trait, nodes$name, sep = "\u001f")
+    full <- paste(name, nodes$kingdom, sep = "\u001f")
+    ranked <- setdiff(node_levels, "root")
+    by_level <- lapply(stats::setNames(ranked, ranked), function(lv) {
+      idx <- which(nodes$level == lv)
+      list(idx = idx, full = full[idx], name = name[idx])
+    })
+    key <- paste(nodes$level, name, sep = "\u001f")
+    root <- which(nodes$level == "root")
+    node_keys_memory$keys <- list(level = by_level,
+                                  repeated = duplicated(key) | duplicated(key, fromLast = TRUE),
+                                  root = stats::setNames(root, nodes$trait[root]))
+    node_keys_memory$nodes <- nodes
+  }
+  node_keys_memory$keys
+}
+
+# Keys of the values of categorical and fuzzy-coded traits (node and modality),
+# computed once per session for a table of values, as for node_keys().
+node_value_keys <- function(nv) {
+  if (!identical(node_keys_memory$node_values, nv)) {
+    node_keys_memory$value_keys <- paste(nv$node_id, nv$modality, sep = "\u001f")
+    node_keys_memory$node_values <- nv
+  }
+  node_keys_memory$value_keys
+}
+
+# Rows of the nodes of level `lv` whose key (`what`: "full" or "name") is `x`
+# (the first one; NA when absent).
+lookup_nodes <- function(keys, lv, what, x) {
+  kl <- keys$level[[lv]]
+  kl$idx[match(x, kl[[what]])]
 }
 
 empty_match <- function() {
@@ -401,17 +619,22 @@ empty_match <- function() {
 }
 
 # From the matched pairs to the values: one row per modality of the estimated
-# categorical and fuzzy traits, one row per pair otherwise.
-expand_values <- function(m, reference) {
+# categorical and fuzzy traits, one row per pair otherwise, with the mean, SD
+# and interval of the prediction.
+expand_values <- function(m, level, reference) {
   tr <- reference$traits
   nodes <- reference$nodes
   mods <- reference$modalities
   ti <- match(m$trait, tr$trait)
   type <- tr$trait_type[ti]
   multi <- !is.na(type) & type %in% c("categorical", "fuzzy") & m$status == "estimated"
-  reps <- ifelse(multi, vapply(m$trait, function(t) sum(mods$trait == t), integer(1)), 1L)
+  n_mod <- tabulate(match(mods$trait, tr$trait), nbins = nrow(tr))
+  reps <- ifelse(multi, n_mod[ti], 1L)
   idx <- rep(seq_len(nrow(m)), reps)
-  out <- m[idx, c("taxon_id", "broad_group", "trait"), drop = FALSE]
+  # Built from vectors: subsetting the data frame with repeated rows would make
+  # unique row names, slow with many rows.
+  out <- data.frame(taxon_id = m$taxon_id[idx], broad_group = m$broad_group[idx], trait = m$trait[idx],
+                    stringsAsFactors = FALSE)
   n_out <- length(idx)
   out$trait_type <- type[idx]
   out$modality <- rep(NA_character_, n_out)
@@ -419,35 +642,85 @@ expand_values <- function(m, reference) {
   out$unit <- rep(NA_character_, n_out)
   est <- m$status[idx] == "estimated"
   out$unit[est] <- tr$unit[ti[idx][est]]
-  out$sd_log10 <- rep(NA_real_, n_out)
+  out$sd <- rep(NA_real_, n_out)
+  out$sd_scale <- rep(NA_character_, n_out)
+  out$sd_scale[est] <- tr$scale[ti[idx][est]]
+  out$lower <- rep(NA_real_, n_out)
+  out$upper <- rep(NA_real_, n_out)
+  out$level <- rep(NA_real_, n_out)
+  out$interval <- rep(NA_character_, n_out)
+  out$uncertainty <- rep(NA_character_, n_out)
   out$match_level <- m$match_level[idx]
   out$match_name <- m$match_name[idx]
   nd <- m$node[idx]
-  out$n_values <- nodes$n_values[nd]
+  out$n_records <- nodes$n_records[nd]
   out$resolution <- nodes$resolution[nd]
   out$sources <- nodes$sources[nd]
   out$status <- m$status[idx]
   out$reason <- m$reason[idx]
-  single <- !multi[idx] & out$status == "estimated"
-  out$value[single] <- nodes$value[nd[single]]
-  out$sd_log10[single] <- nodes$sd_log10[nd[single]]
-  if (any(multi)) {
-    rows <- which(multi[idx])
-    # Modalities of each row, in the order of the reference.
-    pos <- stats::ave(rows, idx[rows], FUN = seq_along)
-    mm <- mods[order(match(mods$trait, tr$trait), mods$position), ]
-    by_trait <- split(mm$modality, factor(mm$trait, levels = unique(mm$trait)))
-    out$modality[rows] <- vapply(seq_along(rows), function(k) by_trait[[out$trait[rows[k]]]][pos[k]],
-                                 character(1))
-    nv <- reference$node_values
-    key <- paste(nodes$node_id[nd[rows]], out$modality[rows], sep = "\u001f")
-    v <- nv$value[match(key, paste(nv$node_id, nv$modality, sep = "\u001f"))]
-    # node_values holds only the non-zero modalities of each node with data for
-    # the trait: a modality without a row is an observed 0 of the profile.
-    v[is.na(v)] <- 0
+  rows <- which(est)
+  if (length(rows)) {
+    single <- rows[!multi[idx[rows]]]
+    many <- rows[multi[idx[rows]]]
+    est_v <- rep(NA_real_, n_out)
+    pev <- rep(NA_real_, n_out)
+    est_v[single] <- nodes$value[nd[single]]
+    pev[single] <- nodes$pev[nd[single]]
+    if (length(many)) {
+      # Modalities of each row, in the order of the reference: the rows of a
+      # pair are consecutive, and `pos` is the position of the row in its pair.
+      pos <- seq_along(many) - match(idx[many], idx[many]) + 1L
+      mm <- mods[order(match(mods$trait, tr$trait), mods$position), ]
+      first <- match(tr$trait, mm$trait)
+      out$modality[many] <- mm$modality[first[ti[idx[many]]] + pos - 1L]
+      nv <- reference$node_values
+      key <- paste(nodes$node_id[nd[many]], out$modality[many], sep = "\u001f")
+      k <- match(key, node_value_keys(nv))
+      # node_values leaves out the modalities with estimate 0 and variance 0:
+      # an observed 0 taken as known.
+      est_v[many] <- ifelse(is.na(k), 0, nv$value[k])
+      pev[many] <- ifelse(is.na(k), 0, nv$pev[k])
+    }
+    ml <- model_lookup(reference)
+    model <- paste(out$trait, ifelse(is.na(out$modality), "", out$modality), sep = "\u001f")
+    mi <- match(model[rows], ml$models)
+    li <- match(out$match_level[rows], node_levels)
+    tau2 <- pev[rows] + ml$missing_var[cbind(mi, li)] + ml$within[mi]
+    sd <- sqrt(pmax(tau2, 0))
+    z <- stats::qnorm(1 - (1 - level) / 2)
+    log_scale <- out$sd_scale[rows] == "log10"
+    bounded <- out$trait_type[rows] != "continuous"
+    v <- est_v[rows]
+    # Categories and modalities: kept between 0 and 1 and divided by their sum.
+    if (length(many)) {
+      v[bounded] <- pmin(pmax(v[bounded], 0), 1)
+      grp <- idx[rows]
+      sc <- bounded & multi[grp]
+      tot <- numeric(length(v))
+      g <- grp[sc]
+      tot[sc] <- rowsum(v[sc], g)[as.character(g), 1L]
+      sc <- sc & tot > 0
+      v[sc] <- v[sc] / tot[sc]
+    }
+    lo <- ifelse(log_scale, v * 10^(-z * sd), v - z * sd)
+    up <- ifelse(log_scale, v * 10^(z * sd), v + z * sd)
+    lo <- ifelse(log_scale, lo, pmax(lo, 0))
+    up <- ifelse(bounded, pmin(up, 1), up)
     out$value[rows] <- v
+    out$sd[rows] <- sd
+    out$lower[rows] <- lo
+    out$upper[rows] <- up
+    out$level[rows] <- level
+    out$interval[rows] <- "prediction"
+    tn <- match(out$trait[rows], rownames(ml$between))
+    # Components of the SD: one of the eight combinations of the three.
+    code <- 4L * (pev[rows] > 0) + 2L * ml$between[cbind(tn, li)] +
+      (ml$within_role[out$trait[rows]] %in% "random")
+    labels <- c("none", "within_taxon", "between_taxa", "between_taxa;within_taxon", "parameter",
+                "parameter;within_taxon", "parameter;between_taxa", "parameter;between_taxa;within_taxon")
+    out$uncertainty[rows] <- labels[code + 1L]
   }
-  out$n_values <- as.integer(out$n_values)
+  out$n_records <- as.integer(out$n_records)
   rownames(out) <- NULL
   out
 }

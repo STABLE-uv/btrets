@@ -11,34 +11,57 @@ A list of class \code{btrets_reference} with these data frames (and a
 list):
 \itemize{
 \item \code{traits}: one row per trait: \code{trait}, \code{trait_type} (\code{"continuous"},
-\code{"binary"}, \code{"categorical"} or \code{"fuzzy"}), \code{unit}, \code{broad_groups} (the
-broad groups the trait is defined for, separated by \verb{;}), \code{source_id},
-\code{label}, \code{definition}, and the number of species and genera with data
-(\code{n_species}, \code{n_genera}).
+\code{"binary"}, \code{"categorical"} or \code{"fuzzy"}), \code{unit}, \code{mean} (continuous
+traits: \code{"geometric"} or \code{"arithmetic"}), \code{broad_groups} (the broad
+groups the trait is defined for, separated by \verb{;}), \code{source_id} (the
+sources that feed the trait, separated by \verb{;}), \code{label}, \code{definition},
+\code{scale} of the model (\code{"log10"} for the continuous traits with geometric
+means, \code{"linear"} for the others), \code{lowest_level} (the lowest level with
+random intercepts in the model: the data do not resolve the levels
+below it), \code{within_taxon} (whether the variation between records of a
+taxon is estimated), and the number of records, species and genera with
+data (\code{n_records}, \code{n_species}, \code{n_genera}).
 \item \code{modalities}: the categories of the categorical traits and the
 modalities of the fuzzy-coded traits: \code{trait}, \code{modality}, \code{label} and
 \code{position} (order within the trait).
-\item \code{nodes}: one row per trait and node of the taxonomy with data:
-\code{node_id}, \code{trait}, \code{level} (\code{"species"}, \code{"genus"}, \code{"family"},
-\code{"order"}, \code{"class"} or \code{"phylum"}), \code{name}, \code{kingdom}, \code{path} (names
-from the kingdom down to the node, separated by \code{|}), \code{value} (for
-continuous traits, the geometric mean, in the unit of the trait; for
-binary traits, the proportion; \code{NA} for the others), \code{n_values} (values
-averaged: records in a species node, child nodes in the others, or the
-records identified at the rank of the node when none of its children has
-data), \code{sd_log10} (continuous traits: standard deviation of the log10
-of those values), \code{resolution} (taxonomic levels at which the sources
-resolved the data below the node, separated by \verb{;}; \code{"unknown"} for data
-from expert consultation) and \code{sources} (\code{source_id}, separated by \verb{;}).
-\item \code{node_values}: the values of the categorical and fuzzy-coded traits by
-node (\code{node_id}) and \code{modality}; modalities without a row have the
-value 0.
+\item \code{nodes}: one row per trait and node of the taxonomy with data, from the
+kingdom down to \code{lowest_level}, and a root per trait: \code{node_id},
+\code{trait}, \code{level} (\code{"species"}, \code{"genus"}, \code{"family"}, \code{"order"},
+\code{"class"}, \code{"phylum"}, \code{"kingdom"} or \code{"root"}), \code{name} (\code{"all"} for the
+root), \code{kingdom}, \code{path} (names from the kingdom down to the node,
+separated by \code{|}), \code{value} (the estimate of the model for the node, or
+the mean of its own records for the nodes of \code{lowest_level}, on the
+scale of the trait: \eqn{10^\eta}{10^eta} on the log10 scale, the
+geometric mean; the arithmetic mean or the probability of a binary
+trait on the linear scale; \code{NA} for categorical and fuzzy-coded traits,
+whose estimates are in \code{node_values}), \code{pev} (its conditional variance,
+on the scale of the model), \code{estimable} (\code{FALSE} above the level with
+fixed intercepts, where the model gives no estimate), \code{n_records}
+(records below the node), \code{resolution} (taxonomic levels at which the
+sources resolved the data below the node, separated by \verb{;}; \code{"tribe"}
+and \code{"subfamily"} for data coded at those levels, records of their
+family; \code{"unknown"} for data from expert consultation) and \code{sources}
+(\code{source_id}, separated by \verb{;}).
+\item \code{node_values}: the estimates (\code{value}, between 0 and 1) and conditional
+variances (\code{pev}) of the categories and modalities of the categorical
+and fuzzy-coded traits by node (\code{node_id}) and \code{modality}; modalities
+without a row have estimate 0 and variance 0 (an observed 0 taken as
+known).
+\item \code{components}: the variance components of the models: one row per
+\code{trait}, \code{modality} (\code{NA} for continuous and binary traits) and \code{level}
+(\code{"kingdom"} to \code{"species"}, and \code{"within"}, the variation between
+records of a taxon), with \code{role} (\code{"random"}, \code{"fixed"}, \code{"none"}: a
+level whose variation cannot be estimated, or \code{"finer"}: below the
+lowest random level), \code{df} (nodes that the level adds to the level
+above; for \code{"within"}, records minus nodes of the lowest random level)
+and \code{variance} (on the scale of the model; \code{Inf} for the fixed level).
 \item \code{records}: the harmonized records: \code{record_id}, \code{trait}, \code{modality}
 and \code{value} (continuous traits in their unit; binary traits 0 or 1;
 categorical traits 1 for the category of the record; fuzzy-coded traits
 the affinities of the source divided by their sum).
 \item \code{record_taxa}: one row per record: \code{record_id}, \code{source_id},
-\code{original_name} (as in the source), \code{query} (the name looked up),
+\code{broad_group}, \code{original_name} (as in the source), \code{query} (the name
+looked up),
 \code{col_id}, \code{col_name}, \code{level} and the classification (\code{kingdom} to
 \code{species}) in the Catalogue of Life eXtended Release, \code{resolution},
 \code{match_type} and \code{note} (of \code{\link[=standardize_taxa]{standardize_taxa()}}).
@@ -51,26 +74,50 @@ Catalogue of Life eXtended Release used for the taxonomy) and
 \description{
 \code{get_reference()} returns the tables from which \code{\link[=get_traits]{get_traits()}} takes its
 values: the vocabulary of traits and modalities, the nodes of the taxonomy
-with their trait values, the harmonized records of the sources from which
-the nodes were computed, and the sources. Use it to inspect what a value
-rests on.
+with the estimates of the models of the traits, the variance components of
+those models, the harmonized records of the sources to which they were
+fitted, and the sources. Use it to inspect what a value rests on.
 }
 \details{
 The tables were built outside the package (\verb{data-raw/} in the source
 repository): each source is read and harmonized to the vocabulary of the
-package, its names are matched with the Catalogue of Life eXtended Release
-by \code{\link[=standardize_taxa]{standardize_taxa()}}, and the value of every node is computed from the
-bottom up. A species node is the mean of its records. A node of a higher
-rank is the mean of its children with data (the nodes of the next rank
-below it in the classification), each child with the same weight, or, when
-none of its children has data, the mean of the records identified at its
-rank (such as "Genus sp."). Means are geometric for continuous traits and
-arithmetic for the others, so the value of a binary trait is a proportion
-and that of a categorical or fuzzy-coded trait a profile that sums to 1.
+package, and its names are matched with the Catalogue of Life eXtended
+Release by \code{\link[=standardize_taxa]{standardize_taxa()}}. For each trait (and each category or
+modality), a hierarchical model with random intercepts for the nested
+taxonomic levels (see \code{\link[=get_traits]{get_traits()}}) was fitted by REML (Patterson and
+Thompson 1971) to the records of all its sources (a trait fed by several
+sources pools their records). The restricted likelihood was computed
+exactly on the tree of the taxa, as the likelihood with flat priors on the
+fixed intercepts (Harville 1974): the fits are those of lme4 (Bates et al.
+2015), which cannot fit the many categories and modalities whose records of
+a taxon never differ (their variation between records is then 0). Every record has a path from the kingdom to the species: a rank
+missing in the middle of a classification is a node of its own, and a
+record identified above the species (such as "Navicula sp.", or a genus
+coded as a whole) is a species of its own, unknown, of its taxon. The
+estimate of every node and its conditional variance were then computed
+exactly on the tree of the taxa (the BLUPs of the model with the GLS
+estimates of the fixed intercepts, and their prediction error variances,
+Henderson 1975).
 }
 \examples{
 ref <- get_reference()
 ref
-ref$traits[, c("trait", "trait_type", "unit", "n_species", "n_genera")]
-head(ref$nodes[ref$nodes$level == "family", c("trait", "name", "value", "n_values")])
+ref$traits[, c("trait", "trait_type", "unit", "lowest_level", "n_species")]
+head(ref$nodes[ref$nodes$level == "family", c("trait", "name", "value", "pev", "n_records")])
+ref$components[ref$components$trait == "cell_biovolume_um3", c("level", "role", "df", "variance")]
+}
+\references{
+Patterson HD, Thompson R (1971). Recovery of inter-block information when
+block sizes are unequal. \emph{Biometrika} 58: 545-554.
+\doi{10.1093/biomet/58.3.545}
+
+Harville DA (1974). Bayesian inference for variance components using only
+error contrasts. \emph{Biometrika} 61: 383-385. \doi{10.1093/biomet/61.2.383}
+
+Henderson CR (1975). Best linear unbiased estimation and prediction under a
+selection model. \emph{Biometrics} 31: 423-447. \doi{10.2307/2529430}
+
+Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear mixed-effects
+models using lme4. \emph{Journal of Statistical Software} 67(1): 1-48.
+\doi{10.18637/jss.v067.i01}
 }

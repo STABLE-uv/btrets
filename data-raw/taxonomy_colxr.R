@@ -40,13 +40,17 @@ todo <- if (is.null(cached)) q else q[!q$query_key %in% cached$query_key, , drop
 cat(sprintf("%d distinct queries, %d to send\n", nrow(q), nrow(todo)))
 
 manual <- utils::read.csv("data-raw/taxa_manual.csv", stringsAsFactors = FALSE)
-if (nrow(todo) > 0L) {
-  sent <- todo$query
+# Queries are sent in parts of 1000, and the cache is written after each part,
+# so that an interrupted run keeps the answers already received.
+parts <- split(seq_len(nrow(todo)), ceiling(seq_len(nrow(todo)) / 1000))
+for (p in parts) {
+  part <- todo[p, , drop = FALSE]
+  sent <- part$query
   fix <- match(sent, manual$query)
   sent[!is.na(fix)] <- manual$corrected[fix[!is.na(fix)]]
-  tx <- data.frame(taxon_id = todo$query_key, broad_group = todo$broad_group,
-                   scientific_name = sent, phylum = todo$hint_phylum, class = todo$hint_class,
-                   order = todo$hint_order, family = todo$hint_family, stringsAsFactors = FALSE)
+  tx <- data.frame(taxon_id = part$query_key, broad_group = part$broad_group,
+                   scientific_name = sent, phylum = part$hint_phylum, class = part$hint_class,
+                   order = part$hint_order, family = part$hint_family, stringsAsFactors = FALSE)
   res <- withCallingHandlers(standardize_taxa(tx), btrets_warning_not_estimable = function(w) {
     message(conditionMessage(w))
     invokeRestart("muffleWarning")
@@ -56,10 +60,13 @@ if (nrow(todo) > 0L) {
                           "match_confidence", "col_release", "note")],
                     stringsAsFactors = FALSE)
   new$note[!is.na(fix)] <- append_note(new$note[!is.na(fix)],
-                                       paste("name corrected by hand:", todo$query[!is.na(fix)], "->",
+                                       paste("name corrected by hand:", part$query[!is.na(fix)], "->",
                                              sent[!is.na(fix)]))
   new$queried_on <- format(Sys.Date())
   cached <- rbind(cached[cached$query_key %in% q$query_key, names(new), drop = FALSE], new)
+  utils::write.csv(cached[order(cached$query_key, method = "radix"), ], cache_file, row.names = FALSE,
+                   fileEncoding = "UTF-8")
+  cat(sprintf("%d of %d queries answered\n", max(p), nrow(todo)))
 }
 cached <- cached[cached$query_key %in% q$query_key, ]
 cached <- cached[order(cached$query_key, method = "radix"), ]

@@ -114,6 +114,16 @@ check_choice <- function(x, choices, arg = arg_name(substitute(x)),
   invisible(x)
 }
 
+# A probability strictly between 0 and 1 (level of an interval).
+check_level <- function(x, arg = arg_name(substitute(x)), call = sys.call(-1)) {
+  force(arg)
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0 || x >= 1) {
+    abort_input(sprintf("`%s` must be a single number between 0 and 1, not %s.", arg,
+                        describe_value(x)), call = call)
+  }
+  invisible(x)
+}
+
 # TRUE or FALSE.
 check_flag <- function(x, arg = arg_name(substitute(x)), call = sys.call(-1)) {
   force(arg)

@@ -12,7 +12,7 @@
 #' @return A data frame of class `btrets_coverage` with one row per taxon and
 #'   trait (as the pairs of [get_traits()]): `taxon_id`, `broad_group`,
 #'   `scientific_name` (if in `taxa`), `trait`, `trait_type`, `match_level`,
-#'   `match_name`, `n_values`, `status` and `reason` (as in [get_traits()]).
+#'   `match_name`, `n_records`, `status` and `reason` (as in [get_traits()]).
 #'   Its `print()` method summarizes the levels by broad group.
 #'
 #' @export
@@ -20,8 +20,8 @@
 #' cov <- check_coverage(example_taxa)
 #' cov
 #' as.data.frame(cov)[cov$trait == "cell_biovolume_um3",
-#'                    c("taxon_id", "scientific_name", "match_level", "n_values")]
-check_coverage <- function(taxa, traits = NULL, max_level = "family", reference = get_reference()) {
+#'                    c("taxon_id", "scientific_name", "match_level", "n_records")]
+check_coverage <- function(taxa, traits = NULL, max_level = "root", reference = get_reference()) {
   check_data_frame(taxa)
   check_reference(reference)
   check_choice(max_level, node_levels)
@@ -37,7 +37,7 @@ check_coverage <- function(taxa, traits = NULL, max_level = "family", reference 
   out$trait_type <- tr$trait_type[match(m$trait, tr$trait)]
   out$match_level <- m$match_level
   out$match_name <- m$match_name
-  out$n_values <- as.integer(reference$nodes$n_values[m$node])
+  out$n_records <- as.integer(reference$nodes$n_records[m$node])
   out$status <- m$status
   out$reason <- m$reason
   rownames(out) <- NULL

@@ -4,10 +4,14 @@
 \alias{pivot_traits}
 \title{One row per taxon and one column per trait or modality}
 \usage{
-pivot_traits(x)
+pivot_traits(x, what = "value")
 }
 \arguments{
 \item{x}{The result of \code{\link[=get_traits]{get_traits()}}.}
+
+\item{what}{The column of \code{x} to spread: \code{"value"} (default, the means),
+\code{"sd"} (their standard deviations, on the scale in \code{sd_scale} of \code{x}),
+\code{"lower"} or \code{"upper"} (the bounds of the prediction intervals).}
 }
 \value{
 A data frame with one row per taxon, in the order of \code{x}:
@@ -24,4 +28,5 @@ categorical and fuzzy-coded traits (named \code{trait.modality}).
 \examples{
 tr <- get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial", "trophic_mode"))
 pivot_traits(tr)
+pivot_traits(tr, what = "sd")
 }
