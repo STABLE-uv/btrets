@@ -151,7 +151,8 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' lowest level above them that holds fewer (such as the three orders of
 #' amphibians); and \eqn{e \sim N(0, \sigma^2_{within})}{e ~ N(0, s2_within)},
 #' the variation between records of a taxon, when thirty or more records
-#' repeat a taxon (otherwise the records of a taxon are averaged and taken as
+#' repeat a taxon and they are at least a tenth of the taxa of the lowest
+#' level (otherwise the records of a taxon are averaged and taken as
 #' known).
 #' The variances were fitted by REML (see [get_reference()]). For a
 #' taxon matched to node \eqn{j}, the trait is predicted as

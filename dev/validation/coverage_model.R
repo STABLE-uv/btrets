@@ -1,4 +1,4 @@
-# Coverage of the prediction intervals of version 0.3.0: taxa left out one at
+# Coverage of the prediction intervals of version 0.4.0: taxa left out one at
 # a time
 #
 # For each trait, up to 100 taxa of the lowest level resolved by its data

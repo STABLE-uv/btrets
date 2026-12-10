@@ -32,6 +32,12 @@ if (nrow(closed)) {
   cat("All can be redistributed.\n")
 }
 
+nc <- used[grepl("NC", used$licence, fixed = TRUE), ]
+if (nrow(nc)) {
+  cat("Non-commercial licences (the condition applies to the values that rest on them):\n")
+  for (i in seq_len(nrow(nc))) cat(sprintf("  - %s [%s]: %s\n", nc$source_id[i], nc$status[i], nc$licence[i]))
+}
+
 with_files <- used[!is.na(used$files), ]
 for (id in with_files$source_id) {
   ok <- tryCatch({ source_files(id, s); TRUE }, error = function(e) {

@@ -26,10 +26,13 @@
 #' al. (2005); see [get_traits()] for the references. DISPERSE (Sarremejane et
 #' al. 2020), AmphiBIO (Oliveira et al. 2017), the European amphibians of
 #' Trochet et al. (2014) and the zooplankton of LakePulse (Beisner et al.
-#' 2021) compile the literature; the maximum body length of FISHMORPH (Brosse
-#' et al. 2021) comes from FishBase; the rotifer genera of Obertegger and
+#' 2021) compile the literature; the rotifer genera of Obertegger and
 #' Wallace (2023) give the feeding classifications of several authors, named
-#' in the definitions of the traits (see [list_traits()]).
+#' in the definitions of the traits (see [list_traits()]). FishBase (Froese
+#' and Pauly 2026) compiles the literature as well, and asks that its values
+#' be credited to the original references of each record, given on
+#' www.fishbase.org; its data are under the licence CC BY-NC 4.0, so the
+#' values that rest on it may be used for non-commercial purposes only.
 #'
 #' @export
 #' @examples

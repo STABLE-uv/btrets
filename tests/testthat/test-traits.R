@@ -53,12 +53,13 @@ test_that("a species with records of its own keeps their mean, with the SD of a 
 
 test_that("records of sources with one record per taxon are taken as known", {
   tr <- tr_all(example_taxa)
-  # Squalius pyrenaicus, FISHMORPH, line 8724 of the file: maximum body length
-  # 26 cm, oral gape position 0.495101048 (a ratio, arithmetic mean).
+  # Squalius pyrenaicus: maximum length 26 cm (standard length) in the table
+  # of species of FishBase (SpecCode 23607), and oral gape position
+  # 0.495101048 in FISHMORPH, line 8724 of the file (a ratio, arithmetic mean).
   f <- rows_of(tr, "t16", c("max_body_length_cm", "oral_gape_position"))
   expect_equal(f$value, c(26, 0.495101048), tolerance = 1e-8)
   expect_identical(f$unit, c("cm", "ratio"))
-  expect_identical(unique(f$sources), "brosse_2021")
+  expect_identical(f$sources, c("froese_pauly_2026", "brosse_2021"))
   expect_identical(f$sd, c(0, 0))
   expect_identical(f$lower, f$value)
   expect_identical(unique(f$uncertainty), "none")
@@ -94,7 +95,8 @@ test_that("the SD grows with the levels taken from relatives", {
   fa <- node_of(ref, "max_body_length_cm", "family", lin[5])
   ord <- node_of(ref, "max_body_length_cm", "order", lin[4])
   # tau^2 = V_j + the variances of the random levels below the node (the
-  # records of FISHMORPH are taken as known: no variation between records).
+  # maximum lengths of FishBase, one per species, are taken as known: no
+  # variation between records).
   expect_equal(d$sd^2, c(0, ge$pev + v("species"), fa$pev + v("genus") + v("species"),
                          ord$pev + v("family") + v("genus") + v("species")), tolerance = 1e-8)
   expect_equal(d$value, c(26, ge$value, fa$value, ord$value))
@@ -152,10 +154,11 @@ test_that("relatives across a level without variance give no value, not zero", {
   expect_identical(unique(d$status), "not_estimable")
   expect_true(all(is.na(d$value)) && all(is.na(d$sd)) && all(is.na(d$modality)))
   expect_match(d$reason, "its phylum is not in the data of the trait, and the data of the trait cannot estimate the variation between phyla")
-  # A fish of a class without data: the few classes have fixed intercepts.
-  tx <- data.frame(taxon_id = "shark", broad_group = "fish", kingdom = "Animalia", phylum = "Chordata",
-                   class = "Elasmobranchii", order = "Carcharhiniformes", family = "Carcharhinidae",
-                   genus = "Carcharhinus", species = "Carcharhinus leucas")
+  # A fish of a class without data (hagfishes are marine, out of the scope of
+  # FishBase in btrets): the few classes have fixed intercepts.
+  tx <- data.frame(taxon_id = "hagfish", broad_group = "fish", kingdom = "Animalia", phylum = "Chordata",
+                   class = "Myxini", order = "Myxiniformes", family = "Myxinidae",
+                   genus = "Myxine", species = "Myxine glutinosa")
   expect_warning(f <- get_traits(tx, traits = "max_body_length_cm"), class = "btrets_warning_not_estimable")
   expect_identical(f$status, "not_estimable")
   expect_match(f$reason, "its class is not in the data of the trait")

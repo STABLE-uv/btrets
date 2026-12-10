@@ -36,6 +36,16 @@ values derived from these data sets, under their own licences:
   doi:10.1111/geb.13395. Data file: Rodare doi:10.14278/rodare.1316, version
   1.1, licence CC BY 4.0.
 
+* Froese R, Pauly D (eds) (2026). FishBase. World Wide Web electronic
+  publication, www.fishbase.org, version 06/2026. Tables of the release
+  v26.06 read with rfishbase (Boettiger C, Temple Lang D, Wainwright PC
+  (2012). rfishbase: exploring, manipulating and visualizing FishBase data
+  from R. Journal of Fish Biology 81: 2030-2039.
+  doi:10.1111/j.1095-8649.2012.03464.x). Licence CC BY-NC 4.0: the records
+  and values of btrets that rest on FishBase may be used for non-commercial
+  purposes only. FishBase asks that values taken from it be credited to the
+  original references of each record, given on www.fishbase.org.
+
 * Oliveira BF, Sao-Pedro VA, Santos-Barrera G, Penone C, Costa GC (2017).
   AmphiBIO, a global database for amphibian ecological traits. Scientific
   Data 4: 170123. doi:10.1038/sdata.2017.123. Data file: figshare
@@ -51,5 +61,7 @@ identifiers, units, categories and fuzzy codes divided by their sum), their
 names matched with the Catalogue of Life eXtended Release, and the values of
 the nodes of the taxonomy computed from them; the scripts that do it are in
 data-raw/ of the source repository. The licence of the package (MIT) applies
-to its code. Cite the sources listed by cite_sources() when you use their
-values.
+to its code; the data keep the licences of their sources, all of which allow
+redistribution with attribution, and FishBase (CC BY-NC 4.0) only for
+non-commercial use. Cite the sources listed by cite_sources() when you use
+their values.

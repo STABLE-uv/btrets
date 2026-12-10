@@ -93,7 +93,7 @@ d[d$taxon_id == "t12" & d$trait == "max_body_size",
 ```
 
 The SD grows with the levels between a taxon and its relatives. The
-maximum body length of a species of FISHMORPH is taken as known (one record
+maximum body length of a species in FishBase is taken as known (one record
 per species); a species without data of the same genus, a new genus of the
 family and a new family of the order get larger SDs:
 
@@ -131,8 +131,9 @@ step.
   effects of its kingdom, phylum, class, order, family, genus and species,
   for the levels that add at least ten taxa to the level above (the level
   above them with fewer has fixed intercepts), plus the variation between
-  records of a taxon when 30 or more records repeat a taxon (otherwise the
-  records of a taxon are averaged and taken as known). The variances are
+  records of a taxon when 30 or more records repeat a taxon and they are at
+  least a tenth of the taxa (otherwise the records of a taxon are averaged
+  and taken as known). The variances are
   fitted by REML, and the estimates of the nodes and their conditional
   variances are the BLUPs and Henderson's prediction error variances,
   computed exactly on the tree of the taxa (the same as lme4). A trait fed by
@@ -169,8 +170,13 @@ step.
     consultation), for zooplankton and macroinvertebrates, and DISPERSE
     (Sarremejane et al. 2020: dispersal traits of European aquatic
     macroinvertebrates);
-  * fish: FISHMORPH (Brosse et al. 2021: maximum body length and nine
-    morphological ratios of 8 342 freshwater species);
+  * fish: FishBase (Froese and Pauly 2026, release 06/2026, read with
+    rfishbase: length, weight, longevity, salinity, position in the water
+    column, migration, body shape, trophic level, feeding, reproductive
+    guilds, parental care, fertilization, and the studies of maturity,
+    growth and fecundity of the 20 175 species of fresh and brackish waters;
+    licence CC BY-NC 4.0, non-commercial use only) and FISHMORPH (Brosse et
+    al. 2021: nine morphological ratios of 8 342 freshwater species);
   * amphibians: AmphiBIO (Oliveira et al. 2017: ecology, size, life history
     and development of 6 776 species) and the European amphibians of Trochet
     et al. (2014) (size, eggs, larvae, clutch, diets, locomotion).
@@ -185,10 +191,10 @@ step.
 ## Status
 
 The values of `get_traits()` were checked against the original files of the
-nine sources, read and averaged by hand outside the package
+ten sources, read and averaged by hand outside the package
 (`dev/validation/results.md`). The fits of the models agree with lme4, and the
 estimates and variances of the nodes with lme4 and Henderson's equations and
 with a dense calculation (`dev/validation/check_model.md`). Leaving out taxa
-one at a time, 95.1% of the values of 42 continuous traits fell inside their
-95% intervals (`dev/validation/coverage_model.md`). Version 0.3.0,
+one at a time, 95.1% of the values of 46 continuous traits fell inside their
+95% intervals (`dev/validation/coverage_model.md`). Version 0.4.0,
 experimental and not on CRAN.

@@ -2,11 +2,11 @@
 
 test_that("cite_sources() lists all the sources or those of a result", {
   all <- cite_sources()
-  expect_identical(all$source_id, c("amador_invertebrates", "beisner_2021", "brosse_2021",
+  expect_identical(all$source_id, c("amador_invertebrates", "beisner_2021", "brosse_2021", "froese_pauly_2026",
                                     "laplace_treyture_2021", "obertegger_wallace_2023", "oliveira_2017",
                                     "rimet_druart_2018", "sarremejane_2020", "trochet_2014"))
-  expect_identical(all$licence[all$source_id %in% c("laplace_treyture_2021", "sarremejane_2020")],
-                   c("etalab 2.0", "CC0 1.0"))
+  expect_identical(all$licence[all$source_id %in% c("froese_pauly_2026", "laplace_treyture_2021", "sarremejane_2020")],
+                   c("CC BY-NC 4.0", "etalab 2.0", "CC0 1.0"))
   expect_true(all(is.na(all$n_values)))
   tr <- suppressWarnings(get_traits(example_taxa[1:5, ]))
   s <- cite_sources(tr)

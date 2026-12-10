@@ -13,7 +13,8 @@
 # nested taxonomic level that splits the data (more nodes than the level
 # above), and e_r ~ N(0, s2_within), the variation between records of the same
 # taxon (varieties, subspecies, sources), when at least `min_within_df`
-# records repeat a taxon. With fewer, the records of a taxon are averaged and
+# records repeat a taxon and they are at least `min_within_share` of the taxa
+# of the lowest random level. With fewer, the records of a taxon are averaged and
 # taken as known, and the residual of the fit is the variance of the lowest
 # level with random intercepts. A taxon of that lowest level with records of
 # its own keeps the mean of its records (its variance is that of the mean,
@@ -46,14 +47,19 @@ resolution_order <- c("species", "genus", "tribe", "subfamily", "family", "order
 # Degrees of freedom needed to estimate a variance: nodes that a level must
 # add to the level above to have random intercepts, and records that must
 # repeat a taxon (records minus nodes of the lowest random level) to estimate
-# the variation between records of a taxon. With fewer, the split between a
-# level and the one above rests on a handful of taxa: in DISPERSE, five genera
-# with two coded units moved whole modalities from their genera to their
-# families; in FISHMORPH, eleven species with two subspecies took all the
-# variation between species of a genus as variation between records of a
-# species (version 0.3.0, while developing it).
+# the variation between records of a taxon, both as a number and as a share
+# of the taxa of that level. With fewer, the split between a level and the
+# one above rests on a handful of taxa: in DISPERSE, five genera with two
+# coded units moved whole modalities from their genera to their families; in
+# FISHMORPH, eleven species with two subspecies took all the variation
+# between species of a genus as variation between records of a species
+# (version 0.3.0, while developing it); in the table of species of FishBase
+# (one record per species), 37 pairs of species that the COL XR merges as
+# synonyms, 0.2% of the species, did the same (version 0.4.0), as had up to
+# 187 merged species of AmphiBIO (3% of them) in version 0.3.0.
 min_level_df <- 10L
 min_within_df <- 30L
+min_within_share <- 0.1
 
 # Records of the sources -------------------------------------------------------------
 
@@ -265,7 +271,8 @@ model_design <- function(P, Y) {
   fixed <- model_levels[role == "fixed"]
   low <- if (length(rnd)) utils::tail(rnd, 1L) else if (length(fixed)) fixed else NA_character_
   n_low <- if (is.na(low)) 1L else length(unique(P[, low]))
-  within <- !is.na(low) && nrow(P) - n_low >= min_within_df
+  repeated <- nrow(P) - n_low
+  within <- !is.na(low) && repeated >= min_within_df && repeated >= min_within_share * n_low
   if (within || is.na(low)) {
     obs_P <- P
     obs_Y <- Y

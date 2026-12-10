@@ -9,7 +9,9 @@
 # Status (column `status`): included, planned, excluded.
 # Permission states (column `permission`), as in bmassa:
 #   not_needed     the licence allows redistribution (CC BY 4.0, CC0, Etalab 2.0
-#                  (Licence Ouverte) or MIT)
+#                  (Licence Ouverte), MIT, or CC BY-NC 4.0, whose non-commercial
+#                  condition then applies to the values derived from the
+#                  source; see inst/COPYRIGHTS)
 #   pending        permission requested or to be requested from the authors
 #   unverified     licence not yet checked
 #   granted        permission received (note who and when in `note`)

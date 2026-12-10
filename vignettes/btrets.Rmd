@@ -62,8 +62,8 @@ record, a probability for a taxon), categorical (one category per record, the
 probability of each category for a taxon) and fuzzy-coded (affinities of a
 record to each modality, divided by their sum so that each profile sums to
 1). Continuous traits are modelled on the log10 scale (their means are
-geometric), except ratios, counts and positions that can be 0, modelled on
-the linear scale (column `mean`):
+geometric), except ratios, counts and positions that can be 0 and the
+trophic level, modelled on the linear scale (column `mean`):
 
 ```{r means}
 table(lt$trait_type, lt$mean, useNA = "ifany")
@@ -109,7 +109,8 @@ Only the levels that add at least ten taxa to the level above have random
 effects (`role = "random"`); the level above them, when it holds fewer taxa,
 has fixed intercepts (`"fixed"`: here the phyla of the phytoplankton),
 and the variation between records of a taxon (`within`) is estimated when
-30 or more records repeat a taxon.
+30 or more records repeat a taxon and they are at least a tenth of the taxa
+of the lowest level.
 
 ```{r get}
 tr <- get_traits(example_taxa)
@@ -135,7 +136,7 @@ d[d$taxon_id %in% c("t02", "t05") & d$trait == "cell_biovolume_um3",
 ```
 
 The further the relatives, the larger the SD. The maximum body length of
-FISHMORPH has one record per species, taken as known (`sd = 0`,
+FishBase has one record per species, taken as known (`sd = 0`,
 `uncertainty = "none"`); a species without data of a genus with data, a new
 genus of the family and a new family of the order add, in turn, the
 variation between species, genera and families:
@@ -207,7 +208,10 @@ pivot_traits(tr2, what = "sd")[example_taxa$taxon_id %in% c("t02", "t05", "t06",
 ## 7. Sources
 
 `cite_sources()` lists the sources behind a result, with their licence and the
-number of values (taxon by trait) each one contributed:
+number of values (taxon by trait) each one contributed. The values that rest
+on FishBase (licence CC BY-NC 4.0) may be used for non-commercial purposes
+only, and FishBase asks that they be credited to the original references of
+each record, given on its pages:
 
 ```{r sources}
 src <- cite_sources(tr)

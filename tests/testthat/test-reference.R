@@ -67,6 +67,37 @@ test_that("a taxon with records of its own keeps their mean, and the variance of
   }
 })
 
+test_that("FishBase gives fish traits from its species, stocks and studies", {
+  tr <- ref$traits
+  # The table of species has one record per species: taken as known (the few
+  # species that the COL XR merges as synonyms are too few to estimate the
+  # variation between records). The studies of maturity and growth repeat
+  # species: the variation between them is estimated.
+  one <- c("max_body_length_cm", "salinity_habitat", "vertical_habitat", "body_shape", "migration")
+  expect_false(any(tr$within_taxon[tr$trait %in% one]))
+  expect_true(all(tr$within_taxon[tr$trait %in% c("length_at_maturity_cm", "growth_coefficient_k")]))
+  # A species with several studies keeps the geometric mean of its lengths at
+  # first maturity, with the variance of that mean.
+  cp <- ref$components
+  w <- cp$variance[cp$trait == "length_at_maturity_cm" & cp$level == "within"]
+  sp <- ref$nodes[ref$nodes$trait == "length_at_maturity_cm" & ref$nodes$level == "species", ]
+  sp <- sp[sp$n_records >= 3L & !startsWith(sp$name, "~"), ][1:10, ]
+  for (k in seq_len(nrow(sp))) {
+    r <- records_of("length_at_maturity_cm", "species", sp$name[k])
+    expect_identical(nrow(r), sp$n_records[k])
+    expect_equal(sp$value[k], 10^mean(log10(r$value)), tolerance = 1e-10)
+    # (the variances of the nodes are stored with 7 significant digits)
+    expect_equal(sp$pev[k], w / nrow(r), tolerance = 1e-6)
+  }
+  # Traits shared with the amphibians.
+  shared <- c("body_mass_max_g", "longevity_max_y", "age_at_maturity_y", "parental_care")
+  expect_true(all(shared %in% list_traits("fish")$trait))
+  expect_true(all(shared %in% list_traits("amphibian")$trait))
+  expect_identical(tr$source_id[match(shared, tr$trait)],
+                   c("oliveira_2017;froese_pauly_2026", "oliveira_2017;froese_pauly_2026",
+                     "trochet_2014;froese_pauly_2026", "trochet_2014;froese_pauly_2026"))
+})
+
 test_that("a node above the lowest level lies between its records and the estimate of its parent", {
   # The estimate of a node weighs the mean of the data below it against the
   # estimate of its parent: it lies between the extremes of both.
@@ -164,7 +195,7 @@ test_that("list_traits() describes the traits, by broad group", {
   mi <- list_traits("macroinvertebrate")
   expect_identical(mi$modalities[mi$trait == "voltinism"], "semivoltine;univoltine;multivoltine")
   expect_identical(mi$lowest_level[mi$trait == "voltinism"], "genus")
-  expect_identical(nrow(list_traits("fish")), 10L)
+  expect_identical(nrow(list_traits("fish")), 27L)
   expect_identical(nrow(list_traits("amphibian")), 32L)
   expect_identical(nrow(list_traits("bacterioplankton")), 0L)
   expect_identical(names(list_traits("bacterioplankton")), names(all))

@@ -1,4 +1,4 @@
-# Checks of the hierarchical models of version 0.3.0 against lme4
+# Checks of the hierarchical models of version 0.4.0 against lme4
 #
 # 1. Variance components: the REML fit on the tree (fit_components() of
 #    data-raw/model_helpers.R) against lme4::lmer() (REML, bobyqa), for every

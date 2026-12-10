@@ -11,8 +11,9 @@
 #   taxa_colxr_log.md   counts and the names to review
 # from data-raw/derived/names_*.csv (written by the scripts of each source),
 # with the corrections of data-raw/taxa_manual.csv (misspelt names, checked by
-# hand against the closest names given by the COL XR): the corrected name is
-# the one sent.
+# hand against the closest names given by the COL XR, and names that the COL
+# XR places by mistake in another order, sent as their genus): the corrected
+# name is the one sent.
 #
 # Internet (api.gbif.org) is needed only for queries not yet in the cache.
 # Run from the package root, after the scripts of the sources, in a UTF-8

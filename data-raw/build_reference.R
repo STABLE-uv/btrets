@@ -229,8 +229,8 @@ for (t in vocab$trait) {
   say("| %s | %s | %d |", t, paste(as.integer(n), collapse = " | "), sum(!d$estimable))
 }
 say("")
-say("Traits whose variation between records of a taxon is estimated (records that repeat a taxon: at least %d): %s.",
-    min_within_df, paste(sprintf("%s (%d)", names(within_df), within_df), collapse = ", "))
+say("Traits whose variation between records of a taxon is estimated (records that repeat a taxon: at least %d, and at least %d%% of the taxa of the lowest level): %s.",
+    min_within_df, round(100 * min_within_share), paste(sprintf("%s (%d)", names(within_df), within_df), collapse = ", "))
 say("")
 
 # Harmonised records (fuzzy affinities divided by their sum).

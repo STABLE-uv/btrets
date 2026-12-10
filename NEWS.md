@@ -1,3 +1,50 @@
+# btrets 0.4.0
+
+* New source: FishBase (Froese and Pauly 2026, release 06/2026), the tables
+  species, ecology, reproduc, maturity, popgrowth and fecundity read with
+  rfishbase (`data-raw/download_fishbase.R`, `data-raw/fishbase.R`). It
+  covers the 20 175 species of fresh or brackish waters (marine-only species
+  are left out) and only values observed for each species: those FishBase
+  estimates from relatives or from empirical equations, marks as doubtful or
+  presumes, and growth parameters derived from Lmax, tmax or Lm, are left
+  out. Licence CC BY-NC 4.0: the values that rest on FishBase may be used
+  for non-commercial purposes only (`cite_sources()`, `inst/COPYRIGHTS`).
+* 13 new traits of fish: salinity of the habitat (fresh, brackish, marine),
+  position in the water column, migration, body shape, trophic level,
+  feeding type, reproductive guild, spawning guild, parent that cares for
+  the young, fertilization and, with one record per study, length at first
+  maturity, growth coefficient K of von Bertalanffy and maximum absolute
+  fecundity. The studies repeat species, so the variation between them is
+  estimated.
+* Four traits of amphibians now include fish: maximum adult body mass,
+  maximum longevity, age at maturity (one record per study in FishBase, so
+  its variation between records is now estimated) and parental care.
+* `list_traits("fish")` gives 27 traits (10 before).
+* Leaving out taxa one at a time, 95.1% of 4 395 values of 46 continuous
+  traits fell inside their 95% intervals, and the variances fitted on the
+  tree agree with lme4 in 357 models (`dev/validation/`).
+
+## Changes that alter results
+
+* The maximum body length of fish comes from FishBase 2026 instead of
+  FISHMORPH, which had taken it from FishBase 2020 (with both, a species
+  would count twice): 18 594 records instead of 8 342; disc widths and other
+  measures are left out; standard, total and fork lengths are pooled, as in
+  FISHMORPH. FISHMORPH gives the other nine traits.
+* The variation between records of a taxon is now estimated only when the
+  records that repeat a taxon are at least 30 and at least a tenth of the
+  taxa of the lowest level. In sources with one record per species, the only
+  repeated taxa are a few species that the COL XR merges as synonyms (37 of
+  18 557 in the table of species of FishBase, up to 187 of 6 104 in AmphiBIO),
+  and their differences were taken as the variation within every species:
+  the maximum length of a fish with a record of its own would have had a 95%
+  interval from a third to three times its value. These traits now take
+  their records as known (`sd = 0` for a taxon with records): in AmphiBIO,
+  the maximum body size, developmental mode, diel activity, foraging stratum
+  and reproductive output per year.
+* *Aphanius chantrei*, which the COL XR gives as a synonym of a mullet, is
+  placed in its genus (`data-raw/taxa_manual.csv`).
+
 # btrets 0.3.0
 
 * Every value now comes with its uncertainty, as in *bmassa*: for each taxon

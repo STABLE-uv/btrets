@@ -116,7 +116,8 @@ at least ten taxa more than the level above; fixed intercepts for the
 lowest level above them that holds fewer (such as the three orders of
 amphibians); and \eqn{e \sim N(0, \sigma^2_{within})}{e ~ N(0, s2_within)},
 the variation between records of a taxon, when thirty or more records
-repeat a taxon (otherwise the records of a taxon are averaged and taken as
+repeat a taxon and they are at least a tenth of the taxa of the lowest
+level (otherwise the records of a taxon are averaged and taken as
 known).
 The variances were fitted by REML (see \code{\link[=get_reference]{get_reference()}}). For a
 taxon matched to node \eqn{j}, the trait is predicted as

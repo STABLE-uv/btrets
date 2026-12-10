@@ -75,31 +75,48 @@ the fish:
 groups <- c("phytoplankton", "zooplankton", "macroinvertebrate", "fish", "amphibian")
 sapply(groups, function(g) nrow(list_traits(g)))
 #>     phytoplankton       zooplankton macroinvertebrate              fish         amphibian 
-#>                64                26                19                10                32
+#>                64                26                19                27                32
 list_traits("fish")[, c("trait", "trait_type", "unit", "mean", "label")]
-#>                             trait trait_type  unit       mean                          label
-#> 1              max_body_length_cm continuous    cm  geometric            Maximum body length
-#> 2                 body_elongation continuous ratio  geometric                Body elongation
-#> 3           vertical_eye_position continuous ratio arithmetic          Vertical eye position
-#> 4               relative_eye_size continuous ratio arithmetic              Relative eye size
-#> 5              oral_gape_position continuous ratio arithmetic             Oral gape position
-#> 6       relative_maxillary_length continuous ratio arithmetic      Relative maxillary length
-#> 7              body_lateral_shape continuous ratio arithmetic             Body lateral shape
-#> 8  pectoral_fin_vertical_position continuous ratio arithmetic Pectoral fin vertical position
-#> 9               pectoral_fin_size continuous ratio arithmetic              Pectoral fin size
-#> 10     caudal_peduncle_throttling continuous ratio arithmetic     Caudal peduncle throttling
+#>                             trait  trait_type       unit       mean                           label
+#> 1              max_body_length_cm  continuous         cm  geometric             Maximum body length
+#> 2                 body_elongation  continuous      ratio  geometric                 Body elongation
+#> 3           vertical_eye_position  continuous      ratio arithmetic           Vertical eye position
+#> 4               relative_eye_size  continuous      ratio arithmetic               Relative eye size
+#> 5              oral_gape_position  continuous      ratio arithmetic              Oral gape position
+#> 6       relative_maxillary_length  continuous      ratio arithmetic       Relative maxillary length
+#> 7              body_lateral_shape  continuous      ratio arithmetic              Body lateral shape
+#> 8  pectoral_fin_vertical_position  continuous      ratio arithmetic  Pectoral fin vertical position
+#> 9               pectoral_fin_size  continuous      ratio arithmetic               Pectoral fin size
+#> 10     caudal_peduncle_throttling  continuous      ratio arithmetic      Caudal peduncle throttling
+#> 11               salinity_habitat       fuzzy   affinity       <NA>         Salinity of the habitat
+#> 12               vertical_habitat categorical proportion       <NA>    Position in the water column
+#> 13                     body_shape categorical proportion       <NA>                      Body shape
+#> 14                  trophic_level  continuous      level arithmetic                   Trophic level
+#> 15              feeding_type_fish categorical proportion       <NA>                    Feeding type
+#> 16             reproductive_guild categorical proportion       <NA>              Reproductive guild
+#> 17                 spawning_guild categorical proportion       <NA>                  Spawning guild
+#> 18         parental_care_provider categorical proportion       <NA> Parent that cares for the young
+#> 19                  fertilization categorical proportion       <NA>                   Fertilization
+#> 20                      migration categorical proportion       <NA>                       Migration
+#> 21          length_at_maturity_cm  continuous         cm  geometric        Length at first maturity
+#> 22           growth_coefficient_k  continuous     1/year  geometric            Growth coefficient K
+#> 23                fecundity_max_n  continuous      count  geometric      Maximum absolute fecundity
+#> 24                body_mass_max_g  continuous          g  geometric         Maximum adult body mass
+#> 25                longevity_max_y  continuous      years  geometric               Maximum longevity
+#> 26              age_at_maturity_y  continuous      years  geometric                 Age at maturity
+#> 27                  parental_care      binary proportion       <NA>                   Parental care
 ```
 
 From which level each trait would come, before using the values:
 
 ``` r
 check_coverage(example_taxa)
-#> <btrets_coverage> 18 taxa, 580 combinations of taxon and trait; max_level = root
+#> <btrets_coverage> 18 taxa, 597 combinations of taxon and trait; max_level = root
 #>   phytoplankton      320 taxa x traits: species 188, genus 128, family 4
 #>   bacterioplankton   no traits in the reference
 #>   zooplankton        104 taxa x traits: species 6, genus 53, not estimable 45
 #>   macroinvertebrate  114 taxa x traits: genus 63, family 38, order 10, not estimable 3
-#>   fish               10 taxa x traits: species 10
+#>   fish               27 taxa x traits: species 24, genus 2, family 1
 #>   amphibian          32 taxa x traits: species 30, genus 2
 ```
 
@@ -115,13 +132,13 @@ family:
 
 ``` r
 tr <- get_traits(example_taxa)
-#> Warning in get_traits(example_taxa): 48 of 580 combinations of taxon and trait could not be
+#> Warning in get_traits(example_taxa): 48 of 597 combinations of taxon and trait could not be
 #> estimated (no data up to the root, relatives too distant for the model, or a classification that
 #> cannot be matched); see `status` and `reason`.
 tr
-#> <btrets_traits> 18 taxa, 140 traits; max_level = root, level = 0.95; reference 0.3.0 (COL26.10 XR)
-#>   532 of 580 combinations of taxon and trait estimated (from species 234, genus 246, family 42, order 10)
-#>   mean, sd and 95% prediction interval: from own records 349 (taken as known, sd = 0: 290), from relatives 183
+#> <btrets_traits> 18 taxa, 153 traits; max_level = root, level = 0.95; reference 0.4.0 (COL26.10 XR)
+#>   549 of 597 combinations of taxon and trait estimated (from species 248, genus 248, family 43, order 10)
+#>   mean, sd and 95% prediction interval: from own records 363 (taken as known, sd = 0: 305), from relatives 186
 #>   not estimable: 48
 #>   not applicable (trait not defined for the broad group): 1
 #> Use as.data.frame() for the table, pivot_traits() for one row per taxon and cite_sources() for the sources.
@@ -144,7 +161,7 @@ d[d$taxon_id == "t12" & d$trait == "max_body_size",
 ```
 
 The SD grows with the levels between a taxon and its relatives. The
-maximum body length of a species of FISHMORPH is taken as known (one
+maximum body length of a species in FishBase is taken as known (one
 record per species); a species without data of the same genus, a new
 genus of the family and a new family of the order get larger SDs:
 
@@ -158,9 +175,9 @@ f <- as.data.frame(get_traits(fish, traits = "max_body_length_cm"))
 f[, c("taxon_id", "value", "sd", "lower", "upper", "match_level", "uncertainty")]
 #>   taxon_id     value        sd      lower     upper match_level            uncertainty
 #> 1      own 120.00000 0.0000000 120.000000 120.00000     species                   none
-#> 2  species  38.87656 0.1833084  16.998474  88.91308       genus parameter;between_taxa
-#> 3    genus  18.85559 0.3130641   4.590351  77.45234      family parameter;between_taxa
-#> 4   family  13.83405 0.4325046   1.964518  97.41882       order parameter;between_taxa
+#> 2  species  28.82213 0.1875213  12.364916  67.18325       genus parameter;between_taxa
+#> 3    genus  14.91369 0.3109355   3.665749  60.67467      family parameter;between_taxa
+#> 4   family  10.08117 0.4183877   1.525759  66.60939       order parameter;between_taxa
 ```
 
 One row per taxon, for analyses of functional diversity (the means, or
@@ -196,16 +213,17 @@ pivot_traits(tr3, what = "sd")[1:5, -2]
 #> 4      t04          0.4033844 0.1722135                    NA                   NA                     NA
 #> 5      t05          0.5729354 0.1378237                    NA                   NA                     NA
 cite_sources(tr)[, c("source_id", "licence", "n_values")]
-#>                 source_id    licence n_values
-#> 1    amador_invertebrates  CC BY 4.0      100
-#> 2            beisner_2021  CC BY 4.0        6
-#> 3             brosse_2021  CC BY 4.0       10
-#> 4   laplace_treyture_2021 etalab 2.0      245
-#> 5 obertegger_wallace_2023  CC BY 4.0       13
-#> 6           oliveira_2017  CC BY 4.0       17
-#> 7       rimet_druart_2018  CC BY 4.0       95
-#> 8        sarremejane_2020    CC0 1.0       51
-#> 9            trochet_2014  CC BY 4.0       15
+#>                  source_id      licence n_values
+#> 1     amador_invertebrates    CC BY 4.0      100
+#> 2             beisner_2021    CC BY 4.0        6
+#> 3              brosse_2021    CC BY 4.0        9
+#> 4        froese_pauly_2026 CC BY-NC 4.0       18
+#> 5    laplace_treyture_2021   etalab 2.0      245
+#> 6  obertegger_wallace_2023    CC BY 4.0       13
+#> 7            oliveira_2017    CC BY 4.0       17
+#> 8        rimet_druart_2018    CC BY 4.0       95
+#> 9         sarremejane_2020      CC0 1.0       51
+#> 10            trochet_2014    CC BY 4.0       15
 ```
 
 The vignette (`vignette("btrets")`) goes through the same workflow step
@@ -223,12 +241,12 @@ by step.
   family, genus and species, for the levels that add at least ten taxa
   to the level above (the level above them with fewer has fixed
   intercepts), plus the variation between records of a taxon when 30 or
-  more records repeat a taxon (otherwise the records of a taxon are
-  averaged and taken as known). The variances are fitted by REML, and
-  the estimates of the nodes and their conditional variances are the
-  BLUPs and Henderson’s prediction error variances, computed exactly on
-  the tree of the taxa (the same as lme4). A trait fed by several
-  sources pools their records.
+  more records repeat a taxon and they are at least a tenth of the taxa
+  (otherwise the records of a taxon are averaged and taken as known).
+  The variances are fitted by REML, and the estimates of the nodes and
+  their conditional variances are the BLUPs and Henderson’s prediction
+  error variances, computed exactly on the tree of the taxa (the same as
+  lme4). A trait fed by several sources pools their records.
 - **Predictions.** For a taxon, `get_traits()` takes the first node with
   data from its own rank up (to `max_level`, by default the root): its
   mean is the estimate of that node (the mean of its own records, for a
@@ -261,8 +279,14 @@ by step.
     consultation), for zooplankton and macroinvertebrates, and DISPERSE
     (Sarremejane et al. 2020: dispersal traits of European aquatic
     macroinvertebrates);
-  - fish: FISHMORPH (Brosse et al. 2021: maximum body length and nine
-    morphological ratios of 8 342 freshwater species);
+  - fish: FishBase (Froese and Pauly 2026, release 06/2026, read with
+    rfishbase: length, weight, longevity, salinity, position in the
+    water column, migration, body shape, trophic level, feeding,
+    reproductive guilds, parental care, fertilization, and the studies
+    of maturity, growth and fecundity of the 20 175 species of fresh and
+    brackish waters; licence CC BY-NC 4.0, non-commercial use only) and
+    FISHMORPH (Brosse et al. 2021: nine morphological ratios of 8 342
+    freshwater species);
   - amphibians: AmphiBIO (Oliveira et al. 2017: ecology, size, life
     history and development of 6 776 species) and the European
     amphibians of Trochet et al. (2014) (size, eggs, larvae, clutch,
@@ -279,11 +303,11 @@ by step.
 ## Status
 
 The values of `get_traits()` were checked against the original files of
-the nine sources, read and averaged by hand outside the package
+the ten sources, read and averaged by hand outside the package
 (`dev/validation/results.md`). The fits of the models agree with lme4,
 and the estimates and variances of the nodes with lme4 and Henderson’s
 equations and with a dense calculation
 (`dev/validation/check_model.md`). Leaving out taxa one at a time, 95.1%
-of the values of 42 continuous traits fell inside their 95% intervals
-(`dev/validation/coverage_model.md`). Version 0.3.0, experimental and
+of the values of 46 continuous traits fell inside their 95% intervals
+(`dev/validation/coverage_model.md`). Version 0.4.0, experimental and
 not on CRAN.

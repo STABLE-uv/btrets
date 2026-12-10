@@ -20,6 +20,10 @@ Sys.setenv(BTRETS_DATABASES = "path/to/databases")
 with a script and checks their SHA-256 checksums; the supplement of
 Obertegger and Wallace (2023) must be saved by hand from the page of the
 article (`water-15-01459-s001.zip`, in `obertegger_wallace_2023/`).
+`download_fishbase.R` writes the tables of FishBase used by the package
+(release v26.06, read with *rfishbase* >= 5.0.4) as CSV files in
+`froese_pauly_2026/`, with `download_info.csv` (rows, columns and MD5 of
+each file).
 `source_helpers.R` holds the functions shared by the scripts of the sources
 added since version 0.2.0, and `model_helpers.R` those of the models of the
 traits (version 0.3.0), used by `fit_models.R`, `build_reference.R` and the
@@ -36,7 +40,8 @@ Run the scripts from the package root, in a UTF-8 locale (for instance
 | `lakepulse_zooplankton.R` | `derived/*_beisner_2021.csv`, `derived/lakepulse_zooplankton_log.md` | Crustacean zooplankton of LakePulse (Beisner et al. 2021); one record per taxon, without the mean length and the copepodids. |
 | `rotifer_traits.R` | `derived/*_obertegger_wallace_2023.csv`, `derived/rotifer_traits_log.md` | Rotifer genera (Obertegger and Wallace 2023, Table S2). Package *readxl*. |
 | `disperse.R` | `derived/*_sarremejane_2020.csv`, `derived/disperse_log.md` | DISPERSE (Sarremejane et al. 2020); subfamilies and tribes are records of their family. Package *readxl*. |
-| `fishmorph.R` | `derived/*_brosse_2021.csv`, `derived/fishmorph_log.md` | FISHMORPH (Brosse et al. 2021). |
+| `fishmorph.R` | `derived/*_brosse_2021.csv`, `derived/fishmorph_log.md` | FISHMORPH (Brosse et al. 2021), without the maximum body length (taken from FishBase). |
+| `fishbase.R` | `derived/*_froese_pauly_2026.csv`, `derived/fishbase_log.md` | FishBase (Froese and Pauly 2026, release v26.06): species of fresh or brackish waters, values observed for each species (one record per species, stock or study, depending on the table). Licence CC BY-NC 4.0. |
 | `amphibio.R` | `derived/*_oliveira_2017.csv`, `derived/amphibio_log.md` | AmphiBIO (Oliveira et al. 2017). |
 | `trochet_amphibians.R` | `derived/*_trochet_2014.csv`, `derived/trochet_amphibians_log.md` | European amphibians (Trochet et al. 2014). Package *readxl*. |
 | `taxonomy_colxr.R` | `derived/taxa_colxr.csv`, `derived/taxa_colxr_log.md` | Names matched with the COL XR by `standardize_taxa()` of this package, with the corrections of `taxa_manual.csv`; `taxa_colxr.csv` is also the cache (`BTRETS_COLXR_REFRESH = "true"` sends all the queries again). Internet; packages *pkgload*, *curl*, *jsonlite*. |

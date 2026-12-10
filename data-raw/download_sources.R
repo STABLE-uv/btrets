@@ -6,7 +6,8 @@
 # against the checksums recorded when the sources were inventoried
 # (2026-12-09). Files already present with the right checksum are not
 # downloaded again. The table printed at the end gives the MD5 of each file,
-# which goes to the column md5 of data-raw/sources.csv.
+# which goes to the column md5 of data-raw/sources.csv. The tables of FishBase
+# are written by data-raw/download_fishbase.R.
 #
 # Run from the root of the development repository (needs internet):
 #   source("data-raw/download_sources.R")

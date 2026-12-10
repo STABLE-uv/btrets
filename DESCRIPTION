@@ -1,6 +1,6 @@
 Package: btrets
 Title: Functional Traits of Aquatic Taxa from Harmonized Databases
-Version: 0.3.0
+Version: 0.4.0
 Authors@R: c(
     person("Pablo", "Amador Crespo", email = "pamadorc@gmail.com",
            role = c("aut", "cre", "cph"),
@@ -21,8 +21,10 @@ Description: Gives the functional traits of aquatic taxa (phytoplankton,
     <doi:10.1051/limn/2018009>, Laplace-Treyture et al. (2021)
     <doi:10.1038/s41597-021-00814-0>, Sarremejane et al. (2020)
     <doi:10.1038/s41597-020-00732-7>, Brosse et al. (2021)
-    <doi:10.1111/geb.13395> and Oliveira et al. (2017)
-    <doi:10.1038/sdata.2017.123>.
+    <doi:10.1111/geb.13395>, Oliveira et al. (2017)
+    <doi:10.1038/sdata.2017.123> and FishBase (Froese and Pauly 2026,
+    <https://www.fishbase.se>), whose values may be used for non-commercial
+    purposes only (licence CC BY-NC 4.0).
 License: MIT + file LICENSE
 URL: https://github.com/STABLE-uv/btrets
 BugReports: https://github.com/STABLE-uv/btrets/issues
