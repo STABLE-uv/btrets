@@ -36,6 +36,9 @@ below it and the sources behind it. Its architecture (taxonomy, source
 registry, coverage) is that of *bmassa*, and its `standardize_taxa()` is that
 of *bmassa* with small changes (see `NEWS.md`).
 
+The documentation, with the vignettes, is on the website of the package:
+<https://stable-uv.github.io/btrets/>.
+
 ## Installation
 
 From GitHub, with its dependencies:
@@ -119,6 +122,17 @@ pivot_traits(tr3, what = "sd")[1:5, -2]
 cite_sources(tr)[, c("source_id", "licence", "n_values")]
 ```
 
+Joint draws of all the values, with the errors that the models share between
+taxa of the same branch, to carry the uncertainty of the traits to an
+analysis (compute it in each draw); `pivot_traits()` gives one row per draw
+and taxon:
+
+```{r simulate, R.options = list(width = 130)}
+sim <- simulate(tr3, nsim = 100, seed = 1)
+sim
+head(pivot_traits(sim)[, -3], 4)
+```
+
 The vignette `vignette("btrets")` goes through the same workflow step by
 step; `vignette("azoxystrobin")` takes the traits of the taxa of a mesocosm
 experiment to their functional diversity and to the effects of a fungicide,
@@ -151,8 +165,15 @@ well the values and their intervals hold.
   variance of each level below the node (its own genus and species, when
   they have no data) and the variation between records of a taxon. A
   relative across a level whose variation the data cannot estimate gives no
-  value. `sd`, `lower`, `upper` and `uncertainty` carry this; the
-  categories and modalities of a taxon sum to 1.
+  value. For binary, categorical and fuzzy-coded traits, the variances of the
+  levels below the node and between records scale with *p*(1 − *p*) of the
+  node, as in a binomial variable. `sd`, `lower`, `upper` and `uncertainty`
+  carry this; the categories and modalities of a taxon sum to 1.
+* **Joint draws.** `simulate()` draws the values of all the taxa at once:
+  the nodes from the root down, each given its parent, as in the model, so
+  that taxa estimated from the same nodes covary; normal on the scale of the
+  model for continuous traits, beta for binary traits and Dirichlet for the
+  categories and modalities of a taxon.
 * **Missing values.** A trait without data is never filled with zeros: it is
   a row with `value = NA`, `status` (`"not_estimable"` or
   `"not_applicable"`) and `reason`.
@@ -204,10 +225,12 @@ the estimates and variances of the nodes with *lme4* and Henderson's
 equations and with a dense calculation (`dev/validation/check_model.md`).
 Leaving out taxa one at a time, 95.1% of the values of 46 continuous traits
 fell inside their 95% intervals, and 23 of the 26 cell biovolumes measured in
-Tuesday Lake (Michigan), a lake that is not in the data, inside theirs; the
-SDs of the categories and modalities are a first approximation, too wide
-near 0 and 1 and too narrow in between (`vignette("validation")`). Version
-0.5.0, experimental and not on CRAN.
+Tuesday Lake (Michigan), a lake that is not in the data, inside theirs; with
+the variance function, the intervals of the binary traits and of the
+categories and modalities hold 90 to 99% of the taxa left out at every
+probability, where the same variances at every probability held 82 to 84%
+between 0.2 and 0.8 (`vignette("validation")`). Version 0.6.0, experimental
+and not on CRAN.
 
 ## References
 

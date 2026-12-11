@@ -1,8 +1,5 @@
 # Condition helpers (internal) ---------------------------------------------
 #
-# From the template of the desarrollo-paquetes-r skill. crear_paquete.R
-# replaces btrets with the package name. Keep only what the package uses.
-#
 # The package keeps three situations apart:
 #   * invalid input          -> abort_input(): classed error whose message says
 #                               what is wrong, where (argument, column, rows)
@@ -34,6 +31,16 @@ abort_input <- function(message, ..., class = character(), call = sys.call(-1)) 
 abort_network <- function(message, call = sys.call(-1)) {
   stop(errorCondition(message, class = c("btrets_error_network", "btrets_error"),
                       call = call))
+}
+
+# A programming error of the package (not of the input): a bug to report.
+abort_internal <- function(message, call = sys.call(-1)) {
+  stop(errorCondition(
+    sprintf("Internal error of btrets: %s. Please report it at https://github.com/STABLE-uv/btrets/issues.",
+            message),
+    class = c("btrets_error_internal", "btrets_error"),
+    call = call
+  ))
 }
 
 # Summarize estimates that could not be computed. Call it once per function

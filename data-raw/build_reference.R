@@ -18,16 +18,27 @@
 #     fuzzy-coded traits, whose values are in node_values), `pev` (the
 #     conditional variance of the estimate, on the scale of the model),
 #     `estimable` (FALSE above the level with fixed intercepts, where the model
-#     gives no estimate), `n_records` (records below the node), `resolution`
-#     and `sources`;
+#     gives no estimate), `n_records` (records below the node), `resolution`,
+#     `sources` and, version 0.6.0, `b` (the weight of the estimate of its
+#     nearest kept ancestor in its own, for the joint draws of simulate(): 0
+#     at the fixed level and for the nodes that keep the mean of their own
+#     records) and `vfun` (binary traits: the variance function of the node at
+#     its estimate, p (1 - p), which scales the variances of the levels below
+#     it in the predictions; see data-raw/model_helpers.R);
 #   * node_values: for categorical and fuzzy-coded traits, the estimate and
 #     conditional variance of each modality of each node (rows with estimate 0
 #     and variance 0 are left out: an observed 0 taken as known); the
 #     estimates of all the modalities of a trait use the weights of the
 #     variances summed over its modalities, so that they sum to 1 at every
-#     node, and the variances are those of the model of each modality;
+#     node, and the variances are those of the model of each modality; with
+#     `vfun`, the variance function of each modality of the node (version
+#     0.6.0);
 #   * components: the variance components of each model, by level (role,
-#     degrees of freedom and variance), from model_components.csv;
+#     degrees of freedom and variance), from model_components.csv, and, for
+#     binary, categorical and fuzzy-coded traits (version 0.6.0), `vmean`:
+#     the mean of the variance function over the parents of the nodes of each
+#     random level (for "within", over the taxa of the records), by which it is
+#     divided to scale the variances of the levels below a node;
 #   * records, record_taxa, traits, modalities, sources and info, as before.
 # The estimates and variances are computed by tree_posterior() (exact: the
 # same as the BLUPs of lme4 and Henderson's prediction error variances,
@@ -83,6 +94,7 @@ real_path <- function(p) {
 
 nodes_all <- list()
 values_all <- list()
+vmeans <- list()
 within_df <- integer()
 traits_extra <- list()
 for (t in vocab$trait) {
@@ -110,40 +122,50 @@ for (t in vocab$trait) {
   if (!ok) stop("The models of ", t, " are not those of the data: run data-raw/fit_models.R")
   # Nodes kept: from the kingdom down to the lowest random (or fixed) level.
   keep_lv <- if (is.na(des$lowest)) model_levels else model_levels[seq_len(match(des$lowest, model_levels))]
-  post <- vector("list", ncol(Y))
   joint <- type %in% c("categorical", "fuzzy")
+  hetero <- type != "continuous"
   comp_k <- lapply(seq_len(ncol(Y)), function(k) {
     mk <- if (joint) colnames(Y)[k] else NA_character_
     ck <- ct[if (is.na(mk)) is.na(ct$modality) else ct$modality %in% mk, ]
     stats::setNames(ck$variance, ck$level)[c(model_levels, "within")]
   })
-  # Categories and modalities: the estimates of every column use the same
-  # weights, those of the variances summed over the columns (the total
-  # variance of the profile at each level), so that the estimates of a node
+  # Estimates (estimate_columns()): categories and modalities with the same
+  # weights, those of their variances summed, so that the estimates of a node
   # sum to 1 as the records do; the conditional variances are those of the
   # model of each column.
-  if (joint) {
-    common <- Reduce(`+`, lapply(comp_k, function(cc) ifelse(is.finite(cc), cc, 0)))
-    common[is.infinite(comp_k[[1L]])] <- Inf
-    common[is.na(comp_k[[1L]])] <- NA_real_
+  post <- estimate_columns(P, Y, comp_k, joint)
+  # Binary, categorical and fuzzy-coded traits (version 0.6.0): the variance
+  # function of each node at its estimate (for the nodes that keep the mean of
+  # their own records, at the estimate of the model), and its means by level,
+  # which scale the variances of the levels below a node in the predictions.
+  vfun_k <- if (hetero) lapply(post, function(p) vfun(pmin(pmax(p$estimate, 0), 1))) else NULL
+  vm_k <- if (hetero) lapply(post, function(p) vfun_means(P, p, des$lowest)) else NULL
+  if (hetero) {
+    vmeans[[t]] <- do.call(rbind, lapply(seq_len(ncol(Y)), function(k) {
+      data.frame(trait = t, modality = if (joint) colnames(Y)[k] else NA_character_,
+                 level = names(vm_k[[k]]), vmean = unname(vm_k[[k]]), stringsAsFactors = FALSE)
+    }))
   }
   for (k in seq_len(ncol(Y))) {
     comp <- comp_k[[k]]
-    post[[k]] <- tree_posterior(P, Y[, k], if (joint) common else comp)
-    if (joint) post[[k]]$variance <- tree_posterior(P, Y[, k], comp)$variance
     # The nodes of the lowest random level keep the mean of their own records,
-    # with the variance of that mean (records taken as known: 0).
+    # with the variance of that mean (records taken as known: 0), and are not
+    # drawn with their ancestors (b = 0).
     if (!is.na(des$lowest)) {
       w <- which(post[[k]]$level == des$lowest)
       g <- match(P[, des$lowest], post[[k]]$path[w])
       n_own <- tabulate(g, nbins = length(w))
       post[[k]]$estimate[w] <- as.numeric(rowsum(Y[, k], g, reorder = TRUE)) / n_own
-      post[[k]]$variance[w] <- if (des$within) comp[["within"]] / n_own else 0
+      scale_w <- if (hetero && des$within) vfun_k[[k]][w] / vm_k[[k]][["within"]] else 1
+      post[[k]]$variance[w] <- if (des$within) comp[["within"]] * scale_w / n_own else 0
+      post[[k]]$b[w] <- 0
     }
   }
   base <- post[[1L]]
   keep <- base$level == "root" | (base$level %in% keep_lv & !startsWith(last_token(base$path), "~"))
+  kp <- kept_parent_weights(base, keep)
   nd <- base[keep, c("level", "path", "n_records")]
+  nd$b <- kp$b[keep]
   nd$name <- ifelse(nd$level == "root", "all", last_token(nd$path))
   nd$kingdom <- ifelse(nd$level == "root", NA_character_, sub("\\|.*$", "", nd$path))
   # Resolution and sources of the records below each node.
@@ -182,7 +204,9 @@ for (t in vocab$trait) {
     if (type == "binary") v <- pmin(pmax(v, 0), 1) else if (!geometric) v <- pmax(v, 0)
     nd$value <- if (geometric) 10^v else v
     nd$pev <- pev[, 1L]
+    nd$vfun <- if (hetero) vfun_k[[1L]][rows] else NA_real_
   } else {
+    nd$vfun <- NA_real_
     nd$value <- NA_real_
     nd$pev <- NA_real_
     est[abs(est) < 1e-12] <- 0
@@ -190,8 +214,9 @@ for (t in vocab$trait) {
     z <- which(nd$estimable[row(est)] & !(est == 0 & pev == 0), arr.ind = FALSE)
     rr <- (z - 1L) %% nrow(est) + 1L
     cc <- (z - 1L) %/% nrow(est) + 1L
+    vfm <- matrix(unlist(lapply(vfun_k, function(x) x[rows])), nrow = length(rows))
     values_all[[t]] <- data.frame(node_id = nd$node_id[rr], modality = colnames(Y)[cc], value = est[z],
-                                  pev = pev[z], stringsAsFactors = FALSE)
+                                  pev = pev[z], vfun = vfm[z], stringsAsFactors = FALSE)
   }
   if (des$within) within_df[t] <- des$n_records - des$n_lowest
   traits_extra[[t]] <- data.frame(trait = t, scale = if (geometric) "log10" else "linear",
@@ -203,18 +228,23 @@ for (t in vocab$trait) {
 node_levels_all <- c("species", "genus", "family", "order", "class", "phylum", "kingdom", "root")
 nodes <- do.call(rbind, nodes_all)
 nodes$path <- ifelse(nodes$level == "root", "", real_path(nodes$path))
-nodes <- nodes[c("node_id", "trait", "level", "name", "kingdom", "path", "value", "pev", "estimable",
-                 "n_records", "resolution", "sources")]
+# simulate() finds the parent of a node by its path: one node per trait and path.
+if (anyDuplicated(paste(nodes$trait, nodes$path))) stop("Nodes of a trait with the same path")
+nodes <- nodes[c("node_id", "trait", "level", "name", "kingdom", "path", "value", "pev", "b", "vfun",
+                 "estimable", "n_records", "resolution", "sources")]
 nodes <- nodes[order(match(nodes$trait, vocab$trait), match(nodes$level, node_levels_all), nodes$path,
                      method = "radix"), ]
 nodes$n_records <- as.integer(nodes$n_records)
 nodes$pev <- signif(nodes$pev, 8)
+nodes$b <- signif(nodes$b, 6)
+nodes$vfun <- signif(nodes$vfun, 6)
 rownames(nodes) <- NULL
 node_values <- do.call(rbind, values_all)
 node_values <- node_values[order(match(node_values$node_id, nodes$node_id),
                                  match(paste(sub("\\|.*$", "", node_values$node_id), node_values$modality),
                                        paste(mods$trait, mods$modality)), method = "radix"), ]
 node_values$pev <- signif(node_values$pev, 8)
+node_values$vfun <- signif(node_values$vfun, 6)
 rownames(node_values) <- NULL
 
 say("## Nodes")
@@ -257,6 +287,13 @@ rownames(traits) <- NULL
 modalities <- mods[mods$trait %in% traits$trait, c("trait", "modality", "label", "position")]
 rownames(modalities) <- NULL
 components <- comps[comps$trait %in% traits$trait, c("trait", "modality", "level", "role", "df", "variance")]
+# Means of the variance function (version 0.6.0): binary, categorical and
+# fuzzy-coded traits, random levels only.
+vm <- do.call(rbind, vmeans)
+components$vmean <- vm$vmean[match(paste(components$trait, components$modality, components$level),
+                                   paste(vm$trait, vm$modality, vm$level))]
+components$vmean[components$role != "random"] <- NA_real_
+components$vmean <- signif(components$vmean, 8)
 components <- components[order(match(components$trait, traits$trait),
                                match(paste(components$trait, components$modality), paste(mods$trait, mods$modality)),
                                match(components$level, c(model_levels, "within")), method = "radix"), ]

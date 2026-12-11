@@ -2,9 +2,10 @@ cff-version: 1.2.0
 message: "If you use btrets, please cite it as below."
 type: software
 title: "btrets: Functional Traits of Aquatic Taxa from Harmonized Databases"
-version: 0.5.0
+version: 0.6.0
 license: MIT
 repository-code: "https://github.com/STABLE-uv/btrets"
+url: "https://stable-uv.github.io/btrets/"
 authors:
   - family-names: "Amador Crespo"
     given-names: "Pablo"

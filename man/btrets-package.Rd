@@ -23,7 +23,11 @@ Catalogue of Life (needs internet).
 would come.
 \item \code{\link[=get_traits]{get_traits()}}: the traits of each taxon, with the level, the name and
 the sources of the node they come from.
-\item \code{\link[=pivot_traits]{pivot_traits()}}: one row per taxon and one column per trait or modality.
+\item \link[=simulate.btrets_traits]{simulate()}: joint draws of the values, with the
+errors that the models share between taxa, to carry their uncertainty to
+an analysis.
+\item \code{\link[=pivot_traits]{pivot_traits()}}: one row per taxon (and draw) and one column per trait
+or modality.
 \item \code{\link[=cite_sources]{cite_sources()}} and \code{\link[=get_reference]{get_reference()}}: the sources to cite and the
 reference tables.
 }
@@ -31,6 +35,7 @@ reference tables.
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://stable-uv.github.io/btrets/}
   \item \url{https://github.com/STABLE-uv/btrets}
   \item Report bugs at \url{https://github.com/STABLE-uv/btrets/issues}
 }

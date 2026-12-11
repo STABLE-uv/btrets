@@ -39,6 +39,21 @@
 # an exact two-pass algorithm on the tree (tree_posterior()), which gives the
 # same estimates as lme4 and the same variances as Henderson's mixed model
 # equations (fixed effects included; dev/validation/check_model.R).
+#
+# Binary, categorical and fuzzy-coded traits (version 0.6.0): the predictions
+# scale the variances below a node by its variance function. A probability or
+# an affinity near 0 or 1 varies little between the children of a node and one
+# near 0.5 the most, as the variance p (1 - p) of a binomial variable: the
+# variance of a level for the children of a node j is s2 * v(p_j) / vbar, with
+# v(p) = p (1 - p) (at least `vfun_floor`), p_j the estimate of the node and
+# vbar the mean of v over the parents of the nodes of the level (vfun_means();
+# for the variation between records of a taxon, the mean over the records of v
+# of their taxon), so that s2 is the variance of the level for a typical node.
+# The variances are fitted as before, with the same variance at every node of a
+# level: a model that scales them inside the fit, with p_j from the records,
+# draws the estimates of sparse branches with a deviating record towards their
+# parents, and its predictions of the taxa left out one at a time were worse
+# (dev/decisiones.md, version 0.6.0).
 
 model_levels <- c("kingdom", "phylum", "class", "order", "family", "genus", "species")
 level_order <- c("species", "genus", "family", "order", "class", "phylum")
@@ -60,6 +75,9 @@ resolution_order <- c("species", "genus", "tribe", "subfamily", "family", "order
 min_level_df <- 10L
 min_within_df <- 30L
 min_within_share <- 0.1
+# Lower bound of the variance function (version 0.6.0): a node at 0 or 1 keeps
+# a variance a millionth of that of a node at 0.5.
+vfun_floor <- 1e-6
 
 # Records of the sources -------------------------------------------------------------
 
@@ -485,7 +503,10 @@ fit_lme4 <- function(design, y, start = NULL) {
 # + b^2 Var_parent, with b = 1/(1 + P s) and a = H s/(1 + P s) (at the fixed
 # level, H/P and 1/P). Returns, for the root and every node of every level, its
 # path, level, number of records below it, estimate and conditional variance
-# (NA above the fixed level): the BLUP of the path with the GLS estimate of the
+# (NA above the fixed level), and `b` (version 0.6.0): the weight of the
+# estimate of the parent in that of the node, E[node | data, parent] = a +
+# b parent (NA at the root, 0 at the level with fixed intercepts, 1 where a
+# level adds no variance): the BLUP of the path with the GLS estimate of the
 # fixed effects, and its prediction error variance (Henderson).
 tree_posterior <- function(P, y, comp) {
   s2 <- comp[model_levels]
@@ -534,7 +555,7 @@ tree_posterior <- function(P, y, comp) {
   root_var <- if (root_P > 0) 1 / root_P else NA_real_
   out <- vector("list", L + 1L)
   out[[1L]] <- data.frame(level = "root", path = "", n_records = nrow(P), estimate = root_mean,
-                          variance = root_var, stringsAsFactors = FALSE)
+                          variance = root_var, b = NA_real_, stringsAsFactors = FALSE)
   pm <- root_mean
   pv <- root_var
   for (j in seq_len(L)) {
@@ -543,6 +564,7 @@ tree_posterior <- function(P, y, comp) {
     if (is.infinite(s)) {
       m <- nd$H / nd$Pr
       v <- 1 / nd$Pr
+      b <- rep(0, length(m))
     } else {
       d <- 1 + nd$Pr * s
       b <- 1 / d
@@ -550,7 +572,7 @@ tree_posterior <- function(P, y, comp) {
       v <- s / d + b^2 * pv[nd$parent]
     }
     out[[j + 1L]] <- data.frame(level = model_levels[j], path = nd$path, n_records = nd$n, estimate = m,
-                                variance = v, stringsAsFactors = FALSE)
+                                variance = v, b = b, stringsAsFactors = FALSE)
     pm <- m
     pv <- v
   }
@@ -558,4 +580,85 @@ tree_posterior <- function(P, y, comp) {
   # Variances below rounding (nodes known exactly) are 0.
   res$variance[!is.na(res$variance) & res$variance < 1e-9 * scale] <- 0
   res
+}
+
+# Estimates of all the columns of `Y` (the categories or modalities of a trait,
+# or its one column) with the variances `comps` (one named vector per column:
+# the levels and "within"): one tree_posterior() per column. Categorical and
+# fuzzy-coded traits (`joint`): the estimates and weights `b` of every column
+# with the same variances, those of all the columns summed, so that the
+# estimates of a node sum to 1 as the records do; the conditional variances
+# are those of the model of each column.
+estimate_columns <- function(P, Y, comps, joint) {
+  if (!joint) {
+    return(lapply(seq_len(ncol(Y)), function(k) tree_posterior(P, Y[, k], comps[[k]])))
+  }
+  common <- Reduce(`+`, lapply(comps, function(cc) ifelse(is.finite(cc), cc, 0)))
+  common[is.infinite(comps[[1L]])] <- Inf
+  common[is.na(comps[[1L]])] <- NA_real_
+  lapply(seq_len(ncol(Y)), function(k) {
+    post <- tree_posterior(P, Y[, k], common)
+    post$variance <- tree_posterior(P, Y[, k], comps[[k]])$variance
+    post
+  })
+}
+
+# Variance function (version 0.6.0) ---------------------------------------------------
+
+# v(p) = p (1 - p), at least vfun_floor.
+vfun <- function(p) pmax(p * (1 - p), vfun_floor)
+
+# Means of the variance function by level for one model, from the paths `P` of
+# its records and the estimates of its nodes (`post`, from tree_posterior() or
+# estimate_columns()): for each level, the mean over its nodes of v of the
+# estimate of their parent; for "within", the mean over the records of v of the
+# estimate of their taxon of the level `lowest`. NA where the estimates are
+# missing (above the level with fixed intercepts).
+vfun_means <- function(P, post, lowest) {
+  out <- stats::setNames(rep(NA_real_, length(model_levels) + 1L), c(model_levels, "within"))
+  key <- paste(post$level, post$path)
+  root <- post$estimate[post$level == "root"]
+  for (j in seq_along(model_levels)) {
+    u <- unique(P[, j])
+    pe <- if (j == 1L) rep(root, length(u)) else
+      post$estimate[match(paste(model_levels[j - 1L], P[match(u, P[, j]), j - 1L]), key)]
+    if (any(!is.na(pe))) out[[model_levels[j]]] <- mean(vfun(pe), na.rm = TRUE)
+  }
+  if (!is.na(lowest)) {
+    pe <- post$estimate[match(paste(lowest, P[, lowest]), key)]
+    if (any(!is.na(pe))) out[["within"]] <- mean(vfun(pe), na.rm = TRUE)
+  }
+  out
+}
+
+# Weight `b` of each kept node relative to its nearest kept ancestor (version
+# 0.6.0; the nodes whose last rank is missing, "~", are not kept): the product
+# of the weights of the nodes in between. `post` from tree_posterior();
+# `keep`, the rows kept. Returns `b`, one value per row of `post` (NA for the
+# root and the rows not kept), and `parent`, the row of the kept ancestor.
+kept_parent_weights <- function(post, keep) {
+  parent_path <- ifelse(post$level == "root", NA_character_,
+                        ifelse(post$level == model_levels[1L], "", sub("\\|[^|]*$", "", post$path)))
+  lv <- match(post$level, c("root", model_levels))
+  key <- paste(lv, post$path)
+  row_of <- function(rows) {
+    # Parent of each row: the node one level up with the parent path.
+    match(paste(lv[rows] - 1L, parent_path[rows]), key)
+  }
+  n <- nrow(post)
+  b_eff <- rep(NA_real_, n)
+  anc <- rep(NA_integer_, n)
+  todo <- which(keep & post$level != "root")
+  b_eff[todo] <- post$b[todo]
+  cur <- row_of(todo)
+  while (length(todo)) {
+    done <- keep[cur]
+    anc[todo[done]] <- cur[done]
+    todo <- todo[!done]
+    cur <- cur[!done]
+    if (!length(todo)) break
+    b_eff[todo] <- b_eff[todo] * post$b[cur]
+    cur <- row_of(cur)
+  }
+  list(b = b_eff, parent = anc)
 }

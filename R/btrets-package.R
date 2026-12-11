@@ -15,7 +15,11 @@
 #'   would come.
 #' * [get_traits()]: the traits of each taxon, with the level, the name and
 #'   the sources of the node they come from.
-#' * [pivot_traits()]: one row per taxon and one column per trait or modality.
+#' * [simulate()][simulate.btrets_traits()]: joint draws of the values, with the
+#'   errors that the models share between taxa, to carry their uncertainty to
+#'   an analysis.
+#' * [pivot_traits()]: one row per taxon (and draw) and one column per trait
+#'   or modality.
 #' * [cite_sources()] and [get_reference()]: the sources to cite and the
 #'   reference tables.
 #'

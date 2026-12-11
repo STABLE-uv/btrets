@@ -133,7 +133,9 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #'     taxon); `reason` says why a value is missing.
 #'
 #'   The settings (`max_level`, `level`, version of the reference) are in the
-#'   attribute `"settings"`. Zero rows of `taxa` give zero rows with these
+#'   attribute `"settings"`, and the classification of the taxa and the node
+#'   of each value, for [simulate()][simulate.btrets_traits()], in the
+#'   attribute `"matching"`. Zero rows of `taxa` give zero rows with these
 #'   columns.
 #'
 #' @details
@@ -162,6 +164,24 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' a taxon with records of its own, see below), \eqn{V_j} its conditional
 #' variance and the sum runs over the random levels below the node (the
 #' taxon's own genus and species, when they have no data).
+#'
+#' **Binary, categorical and fuzzy-coded traits** (version 0.6.0). A
+#' probability or an affinity near 0 or 1 varies less between taxa than one
+#' near 0.5, as the variance \eqn{p(1-p)} of a binomial variable: the
+#' variances of the levels below the node, and between records, scale with
+#' the variance function of the node at its estimate,
+#' \eqn{v_j = \eta_j (1 - \eta_j)}{v_j = eta_j (1 - eta_j)} (at least
+#' \eqn{10^{-6}}{1e-6}):
+#' \deqn{\tau^2 = V_j + v_j \sum_{\ell\ \mathrm{missing}} \frac{\sigma^2_\ell}{\bar v_\ell} + v_j \frac{\sigma^2_{within}}{\bar v_{within}}}{tau^2 = V_j + v_j sum(s2_l / vbar_l, missing levels) + v_j s2_within / vbar_within}
+#' with \eqn{\bar v_\ell}{vbar_l} the mean of \eqn{v} over the parents of
+#' the nodes of level \eqn{\ell} in the data (for the records, over their
+#' taxa; `vmean` in the `components` of [get_reference()]), so that
+#' \eqn{\sigma^2_\ell}{s2_l} is the variance of the level for a typical node.
+#' A taxon of a node near 0 or 1 gets a small SD, one of a node near 0.5 the
+#' largest. The variances are fitted as for the other traits; scaled in this
+#' way, the intervals of the taxa left out one at a time hold about 95 \% of
+#' them whatever the probability (`vignette("validation", package =
+#' "btrets")`).
 #' `value` is \eqn{\eta_j}{eta_j} (\eqn{10^{\eta_j}}{10^eta_j} on the log10
 #' scale), `sd` is \eqn{\tau}{tau} and the interval
 #' \eqn{\eta_j \pm z\tau}{eta_j +/- z tau} (back-transformed on the log10
@@ -172,8 +192,10 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' A taxon with records of its own, at the lowest level resolved by the data
 #' of the trait (`lowest_level` in [list_traits()]: the species, or the genus
 #' of a trait coded by genus), keeps the mean of its \eqn{n} records, with
-#' \eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n}: its SD is that of a
-#' new record of the taxon. Where the variation between records of a taxon is
+#' \eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n} (times
+#' \eqn{v_j/\bar v_{within}}{v_j / vbar_within} for binary, categorical and
+#' fuzzy-coded traits, with \eqn{v_j} at the estimate of the model for the
+#' taxon): its SD is that of a new record of the taxon. Where the variation between records of a taxon is
 #' not estimated (most sources give one record per taxon), the records are
 #' taken as known: `sd = 0` and `uncertainty = "none"`. The model gives the
 #' values of the other taxa, from their relatives. The levels below
@@ -190,12 +212,13 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' data (a fish of a class without data), or that crosses a level with too few
 #' taxa to estimate its variance, is `"not_estimable"`.
 #'
-#' **Simulation.** To carry the uncertainty to an analysis, draw each value
-#' from a normal distribution with mean \eqn{\eta_j} (the log10 of `value` on
-#' the log10 scale) and SD `sd`, cut at the bounds of the trait; draw the
-#' categories and modalities of a taxon and divide them by their sum. The
-#' draws of different taxa that share a node are correlated; this table does
-#' not hold those correlations.
+#' **Simulation.** The values of taxa that share relatives are correlated:
+#' they rest on the estimates of the same nodes. To carry the uncertainty of
+#' the traits to an analysis of several taxa, use
+#' [simulate()][simulate.btrets_traits()]: joint draws of all the values, with
+#' the errors that the models share between taxa (normal on the scale of the
+#' model for continuous traits, beta for binary traits, Dirichlet for the
+#' categories and modalities of a taxon).
 #'
 #' @section Missing values and zeros:
 #' A value of 0 (a binary trait absent, a category or modality without
@@ -231,8 +254,9 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' \doi{10.1899/0887-3593(2006)025[0730:FTNONA]2.0.CO;2}
 #'
 #' @seealso [check_coverage()] for the level each trait would come from,
-#'   [pivot_traits()] for a table with one row per taxon, [cite_sources()] for
-#'   the sources to cite.
+#'   [pivot_traits()] for a table with one row per taxon,
+#'   [simulate()][simulate.btrets_traits()] for joint draws of the values,
+#'   [cite_sources()] for the sources to cite.
 #' @export
 #' @examples
 #' tr <- get_traits(example_taxa)
@@ -264,6 +288,13 @@ get_traits <- function(taxa, traits = NULL, max_level = "root", level = 0.95, re
   attr(out, "settings") <- list(max_level = max_level, level = level,
                                 data_version = reference$info$data_version,
                                 col_release = reference$info$col_release)
+  # For simulate(): the classification of the taxa and the node of each pair
+  # of taxon and trait estimated.
+  est <- m$status == "estimated"
+  attr(out, "matching") <- list(
+    taxa = tx[c("taxon_id", main_ranks)],
+    node_id = stats::setNames(reference$nodes$node_id[m$node[est]],
+                              paste(m$taxon_id[est], m$trait[est], sep = "\u001f")))
   class(out) <- c("btrets_traits", "data.frame")
   n_ne <- sum(m$status == "not_estimable")
   if (n_ne > 0L) {
@@ -311,6 +342,7 @@ print.btrets_traits <- function(x, ...) {
 #' @export
 as.data.frame.btrets_traits <- function(x, ...) {
   attr(x, "settings") <- NULL
+  attr(x, "matching") <- NULL
   class(x) <- "data.frame"
   x
 }
@@ -542,6 +574,14 @@ model_lookup <- function(reference) {
     variance <- matrix(NA_real_, length(models), length(main_ranks) + 1L,
                        dimnames = list(models, c(main_ranks, "within")))
     variance[cbind(match(key, models), match(comp$level, colnames(variance)))] <- comp$variance
+    # Binary, categorical and fuzzy-coded traits (version 0.6.0): the variance
+    # of a level for the children of a node is its variance times the
+    # variance function of the node over `vmean`.
+    vmean <- variance
+    vmean[] <- NA_real_
+    if (!is.null(comp$vmean)) {
+      vmean[cbind(match(key, models), match(comp$level, colnames(vmean)))] <- comp$vmean
+    }
     trait_of <- comp$trait[match(models, key)]
     below <- lapply(node_levels, function(l) {
       if (l == "root") main_ranks else main_ranks[seq_along(main_ranks) > match(l, main_ranks)]
@@ -551,6 +591,11 @@ model_lookup <- function(reference) {
     v[!is_random] <- 0
     missing_var <- vapply(below, function(b) rowSums(v[, b, drop = FALSE]), numeric(length(models)))
     missing_var <- matrix(missing_var, nrow = length(models), dimnames = list(models, node_levels))
+    hetero <- rowSums(!is.na(vmean)) > 0L
+    vu <- v / vmean[, main_ranks, drop = FALSE]
+    vu[!is_random | is.na(vu)] <- 0
+    missing_unit <- vapply(below, function(b) rowSums(vu[, b, drop = FALSE]), numeric(length(models)))
+    missing_unit <- matrix(missing_unit, nrow = length(models), dimnames = list(models, node_levels))
     between <- vapply(below, function(b) rowSums(role[, b, drop = FALSE] == "random") > 0L, logical(length(traits)))
     between <- matrix(between, nrow = length(traits), dimnames = list(traits, node_levels))
     cross_bad <- vapply(below, function(b) {
@@ -563,9 +608,12 @@ model_lookup <- function(reference) {
     cross_bad <- matrix(cross_bad, nrow = length(traits), dimnames = list(traits, node_levels))
     within <- variance[, "within"]
     within[is.na(within)] <- 0
+    within_unit <- within / vmean[, "within"]
+    within_unit[is.na(within_unit)] <- 0
     node_keys_memory$model <- list(models = models, missing_var = missing_var, within = within,
+                                   hetero = hetero, missing_unit = missing_unit, within_unit = within_unit,
                                    within_role = role[, "within"], between = between,
-                                   cross_bad = cross_bad)
+                                   cross_bad = cross_bad, role = role, variance = variance, vmean = vmean)
     node_keys_memory$components <- comp
   }
   node_keys_memory$model
@@ -665,8 +713,10 @@ expand_values <- function(m, level, reference) {
     many <- rows[multi[idx[rows]]]
     est_v <- rep(NA_real_, n_out)
     pev <- rep(NA_real_, n_out)
+    vfun <- rep(NA_real_, n_out)
     est_v[single] <- nodes$value[nd[single]]
     pev[single] <- nodes$pev[nd[single]]
+    if (!is.null(nodes$vfun)) vfun[single] <- nodes$vfun[nd[single]]
     if (length(many)) {
       # Modalities of each row, in the order of the reference: the rows of a
       # pair are consecutive, and `pos` is the position of the row in its pair.
@@ -681,12 +731,18 @@ expand_values <- function(m, level, reference) {
       # an observed 0 taken as known.
       est_v[many] <- ifelse(is.na(k), 0, nv$value[k])
       pev[many] <- ifelse(is.na(k), 0, nv$pev[k])
+      if (!is.null(nv$vfun)) vfun[many] <- ifelse(is.na(k), 0, nv$vfun[k])
     }
     ml <- model_lookup(reference)
     model <- paste(out$trait, ifelse(is.na(out$modality), "", out$modality), sep = "\u001f")
     mi <- match(model[rows], ml$models)
     li <- match(out$match_level[rows], node_levels)
-    tau2 <- pev[rows] + ml$missing_var[cbind(mi, li)] + ml$within[mi]
+    # Binary, categorical and fuzzy-coded traits: the variances of the levels
+    # below the node and between records scale with its variance function.
+    het <- ml$hetero[mi] & !is.na(vfun[rows])
+    vf_r <- ifelse(het, vfun[rows], 0)
+    tau2 <- pev[rows] + ifelse(het, vf_r * ml$missing_unit[cbind(mi, li)], ml$missing_var[cbind(mi, li)]) +
+      ifelse(het, vf_r * ml$within_unit[mi], ml$within[mi])
     sd <- sqrt(pmax(tau2, 0))
     z <- stats::qnorm(1 - (1 - level) / 2)
     log_scale <- out$sd_scale[rows] == "log10"

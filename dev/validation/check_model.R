@@ -207,7 +207,13 @@ dense <- function(P, y, cc, low) {
   Sy <- backsolve(R, forwardsolve(t(R), y))
   Q <- forwardsolve(t(R), t(Cny))
   nodes$estimate <- as.vector(Cny %*% Sy)
-  nodes$variance <- diag(Cnn) - colSums(Q^2)
+  S <- Cnn - crossprod(Q)
+  nodes$variance <- diag(S)
+  # Weight of the parent (version 0.6.0): Cov(node, parent | y) / Var(parent | y).
+  j <- match(nodes$level, model_levels)
+  par <- ifelse(j > 1L, match(paste(model_levels[pmax(j - 1L, 1L)], A_n[cbind(seq_len(nrow(nodes)), pmax(j - 1L, 1L))]),
+                               paste(nodes$level, nodes$path)), NA_integer_)
+  nodes$b <- ifelse(is.na(par), NA_real_, S[cbind(seq_len(nrow(nodes)), par)] / diag(S)[par])
   nodes
 }
 rows <- list()
@@ -230,15 +236,16 @@ for (t in c("clutch_size_n", "egg_diameter_mm", "explosive_breeding", "trophic_g
     rows[[length(rows) + 1L]] <- data.frame(
       trait = t, modality = mod, records = length(y), nodes = sum(keep),
       max_est_diff = max(abs(tp$estimate[kk] - dn$estimate[keep])),
-      max_var_diff = max(abs(tp$variance[kk] - dn$variance[keep]) / dn$variance[keep]), stringsAsFactors = FALSE)
+      max_var_diff = max(abs(tp$variance[kk] - dn$variance[keep]) / dn$variance[keep]),
+      max_b_diff = max(abs(tp$b[kk] - dn$b[keep])[dn$level[keep] %in% td$des$random]), stringsAsFactors = FALSE)
   }
 }
 dd <- do.call(rbind, rows)
 out <- c(out, "## 3. Dense calculation", "",
-         "tree_posterior() against the conditional normal distribution of the nodes given the observations, computed with dense matrices and a Cholesky factor (fixed level and root with a prior variance 10^4 times that of the data, close to a flat prior), with the variances of `model_components.csv`. Nodes of the fixed and random levels above the lowest one.", "",
-         "| Trait | Modality | Observations | Nodes | Max. difference of the estimates | Max. relative difference of the variances |",
-         "|---|---|---|---|---|---|",
-         sprintf("| %s | %s | %d | %d | %.2g | %.2g |", dd$trait, ifelse(is.na(dd$modality), "", dd$modality),
-                 dd$records, dd$nodes, dd$max_est_diff, dd$max_var_diff), "")
+         "tree_posterior() against the conditional normal distribution of the nodes given the observations, computed with dense matrices and a Cholesky factor (fixed level and root with a prior variance 10^4 times that of the data, close to a flat prior), with the variances of `model_components.csv`. Nodes of the fixed and random levels above the lowest one; `b` (version 0.6.0, for the joint draws of simulate()), the covariance of a node of a random level with its parent over the variance of the parent, both given the observations.", "",
+         "| Trait | Modality | Observations | Nodes | Max. difference of the estimates | Max. relative difference of the variances | Max. difference of b |",
+         "|---|---|---|---|---|---|---|",
+         sprintf("| %s | %s | %d | %d | %.2g | %.2g | %.2g |", dd$trait, ifelse(is.na(dd$modality), "", dd$modality),
+                 dd$records, dd$nodes, dd$max_est_diff, dd$max_var_diff, dd$max_b_diff), "")
 writeLines(out, "dev/validation/check_model.md", useBytes = TRUE)
 cat(out, sep = "\n")

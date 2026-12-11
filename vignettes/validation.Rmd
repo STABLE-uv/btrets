@@ -47,7 +47,10 @@ turn was left out of the data and predicted from its relatives, as
 SDs are right, about 95 % of the means of the taxa left out (`y`) fall inside
 the 95 % intervals of their predictions (`eta` ± 1.96 `tau`, on the scale of
 the model), and z = (y - eta) / tau has a mean of 0 and an SD of 1. The
-package ships the results (from `dev/validation/coverage_model.R`):
+package ships the results (from `dev/validation/coverage_model.R`), with, for
+the binary, categorical and fuzzy-coded traits, the SD that the same
+variances at every probability would give (`tau_constant`, as up to version
+0.5.0):
 
 ```{r loo}
 loo <- read.csv(system.file("extdata", "validation", "leave_one_out.csv.gz", package = "btrets"))
@@ -102,29 +105,37 @@ variation, and a taxon predicted from its genus or family gets an SD of 0.
 Most of those predictions are exact, and they are left out of what follows:
 
 ```{r zero-sd}
-zero <- cat_rows$tau == 0
+zero <- cat_rows$tau == 0 | cat_rows$tau_constant == 0
 error <- abs(cat_rows$y - cat_rows$eta)[zero]
 c(values = sum(zero), exact = mean(error < 1e-6), largest_error = max(error))
 cat_rows <- cat_rows[!zero, ]
 ```
 
-The SDs of the others come from models of the probabilities on their own
-scale, with the same variances whatever the probability. Overall, the share
-of the taxa left out inside the intervals is close to 95 %, but it depends on
-where the prediction lies: near 0 or 1 the intervals are too wide (almost all
-the taxa fall inside them, and the SD of z is below 1), and in between too
-narrow:
+The models of the others fit the probabilities on their own scale, with one
+variance per level. In the predictions, the variances of the levels below
+the node, and between records, scale with the variance function of the
+node: *p*(1 − *p*) at its estimate, small near 0 and 1 and the largest at
+0.5, as in a binomial variable (version 0.6.0; see `?get_traits`). With the
+same variances at every probability (`tau_constant`), the intervals were too
+wide near 0 and 1 (almost all the taxa fell inside them, and the SD of z was
+below 1) and too narrow in between. Scaled, the share of the taxa left out
+inside them is close to 95 % or above at every probability, and z has an SD
+close to 1 in between; near 0 and 1 its tail is long, from the rare taxon
+unlike its relatives (a probability of 0.01 that turns out to be 1):
 
 ```{r bins}
 cat_rows$predicted <- cut(cat_rows$eta, c(-Inf, 0.05, 0.2, 0.4, 0.6, 0.8, 0.95, Inf),
                           labels = c("< 0.05", "0.05-0.2", "0.2-0.4", "0.4-0.6", "0.6-0.8",
                                      "0.8-0.95", "> 0.95"))
 calibration(cat_rows, "type")
+constant <- transform(cat_rows, tau = tau_constant, z = (y - eta) / tau_constant)
 bins <- calibration(cat_rows, "predicted")
-bins
+bins_constant <- calibration(constant, "predicted")
+cbind(bins[c("predicted", "taxa", "inside_95", "sd_z")],
+      inside_95_constant = bins_constant$inside_95, sd_z_constant = bins_constant$sd_z)
 ```
 
-```{r plot-loo, fig.width = 7, fig.height = 3.2, dpi = 96, fig.cap = sprintf("Left: z of the continuous traits of the %d taxa left out one at a time, against the standard normal (the line). Right: share of the categories and modalities of the taxa left out (%d values) inside their 95 %% intervals, by predicted probability or affinity (the dashed line, 95 %%).", nrow(cont), nrow(cat_rows)), fig.alt = "Two panels. Left: histogram of the z scores of the continuous traits, close to a standard normal curve. Right: share inside the 95 % intervals by predicted probability, about 99 % near 0 and 1 and between 82 and 89 % in between, against a dashed line at 95 %."}
+```{r plot-loo, fig.width = 7, fig.height = 3.2, dpi = 96, fig.cap = sprintf("Left: z of the continuous traits of the %d taxa left out one at a time, against the standard normal (the line). Right: share of the categories and modalities of the taxa left out (%d values) inside their 95 %% intervals, by predicted probability or affinity, with the variances scaled by the variance function (filled) and the same at every probability (open; the dashed line, 95 %%).", nrow(cont), nrow(cat_rows)), fig.alt = "Two panels. Left: histogram of the z scores of the continuous traits, close to a standard normal curve. Right: share inside the 95 % intervals by predicted probability: with the scaled variances, from about 90 to 99 % at every probability; with the same variances at every probability, about 99 % near 0 and 1 and between 82 and 89 % in between; a dashed line at 95 %."}
 op <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 1), mgp = c(2.4, 0.6, 0), tcl = -0.3, las = 1)
 par(cex = 0.8)
 hist(pmax(pmin(cont$z, 5), -5), breaks = seq(-5, 5, 0.25), freq = FALSE, main = "",
@@ -133,16 +144,20 @@ curve(stats::dnorm(x), add = TRUE, lwd = 1.5, col = "#0072B2")
 mid <- c(0.025, 0.125, 0.3, 0.5, 0.7, 0.875, 0.975)
 plot(mid, bins$inside_95, xlim = c(0, 1), ylim = c(0.75, 1), pch = 19, col = "#0072B2",
      xlab = "Predicted probability or affinity", ylab = "Inside the 95% interval")
+points(mid, bins_constant$inside_95, pch = 1, col = "#D55E00")
 abline(h = 0.95, lty = 2)
+legend("bottom", c("scaled", "same variances"), pch = c(19, 1), col = c("#0072B2", "#D55E00"),
+       bty = "n", horiz = TRUE)
 par(op)
 ```
 
-The variances are also the same throughout the tree. For the fuzzy-coded
-traits of the invertebrates, fitted to genera of insects, crustaceans,
-molluscs, worms and others, the SDs fit the insects, most of the data, but
-are too wide for groups less variable than the insects (the small
-crustaceans, the bivalves, the flatworms) and too narrow for the oligochaetes
-and leeches (Clitellata):
+The variance of a level is also the same throughout the tree, scaled only by
+the probability of each node. For the fuzzy-coded traits of the
+invertebrates, fitted to genera of insects, crustaceans, molluscs, worms and
+others, the SDs fit the insects, most of the data, but are too wide for
+groups less variable than the insects (the small crustaceans, the bivalves,
+the flatworms) and too narrow for the oligochaetes and leeches
+(Clitellata):
 
 ```{r classes}
 inv <- cat_rows[cat_rows$type == "fuzzy" &
@@ -152,10 +167,11 @@ cl <- calibration(inv, "class")
 cl[cl$taxa >= 30, ]
 ```
 
-Where a group is much more uniform than the rest and has few taxa in the
-data, as the rotifers in the body size of the invertebrates (three genera),
-its SDs are much wider than its own variation; `vignette("azoxystrobin")`
-shows what that does to an analysis that carries them.
+Where a group much more uniform than the rest has few taxa in the data, as
+the rotifers in the body size of the invertebrates (three genera, all tiny),
+the variance function keeps the spread between its taxa small, but the
+estimate of its node, from a few genera, keeps a wide SD;
+`vignette("azoxystrobin")` shows how the draws of `simulate()` treat it.
 
 ## An independent lake: Tuesday Lake
 
@@ -275,8 +291,10 @@ known
 ```{r tl-helpers, include = FALSE}
 pct <- function(x) sprintf("%.0f %%", 100 * x)
 cont_inside <- pct(inside(cont))
-mid <- bins$inside_95[bins$predicted %in% c("0.2-0.4", "0.4-0.6", "0.6-0.8")]
-edge <- bins$inside_95[bins$predicted %in% c("< 0.05", "> 0.95")]
+in_bins <- function(b, lv) b$inside_95[b$predicted %in% lv]
+mid <- in_bins(bins, c("0.2-0.4", "0.4-0.6", "0.6-0.8"))
+mid_constant <- in_bins(bins_constant, c("0.2-0.4", "0.4-0.6", "0.6-0.8"))
+all_bins <- bins$inside_95
 ```
 
 ## What the checks show
@@ -290,13 +308,16 @@ in the data, with z as spread as expected (SD
 variation between populations, between methods and between years.
 
 **Binary, categorical and fuzzy-coded traits.** Their means predict the
-taxa left out well, but their SDs are a first approximation: the same at
-every probability and throughout the tree, they are too wide near 0 and 1
-(`r pct(min(edge))` to `r pct(max(edge))` of the taxa inside the 95 %
-intervals) and too narrow in between (`r pct(min(mid))` to
-`r pct(max(mid))`), and too wide for groups more uniform than the bulk of
-the data. Normal draws from them, cut at 0 and 1, give taxa values that
-their relatives do not have.
+taxa left out well. Scaled by the variance function of their nodes, their
+intervals hold `r pct(min(all_bins))` to `r pct(max(all_bins))` of the taxa
+left out at every probability, where the same variances at every
+probability held only `r pct(min(mid_constant))` to
+`r pct(max(mid_constant))` between 0.2 and 0.8 (`r pct(min(mid))` to
+`r pct(max(mid))` now). The variances of the levels are still the same
+throughout the tree, too wide for groups more uniform than the bulk of the
+data.
+`simulate()` draws them as beta and Dirichlet variables, which stay between
+0 and 1 and keep the profiles summing to 1.
 
 **What a zero SD means.** A taxon with records of its own, in a trait whose
 data cannot estimate the variation between records of a taxon (one record

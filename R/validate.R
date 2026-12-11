@@ -1,9 +1,8 @@
 # Input validators (internal) -------------------------------------------------
 #
-# From the template of the desarrollo-paquetes-r skill. Call them at the start
-# of exported functions; internal helpers assume validated input. Before
-# delivery, delete the validators no function uses, together with their tests.
-# Needs conditions.R (abort_input(), format_items(), format_rows(), ...).
+# Call them at the start of exported functions; internal helpers assume
+# validated input. Needs conditions.R (abort_input(), format_items(),
+# format_rows(), ...).
 #
 # Every validator returns its input invisibly, so it can be used as a
 # statement, and accepts `call` so the error shows the user's call.

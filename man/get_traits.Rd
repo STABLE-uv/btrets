@@ -89,7 +89,9 @@ taxon); \code{reason} says why a value is missing.
 }
 
 The settings (\code{max_level}, \code{level}, version of the reference) are in the
-attribute \code{"settings"}. Zero rows of \code{taxa} give zero rows with these
+attribute \code{"settings"}, and the classification of the taxa and the node
+of each value, for \link[=simulate.btrets_traits]{simulate()}, in the
+attribute \code{"matching"}. Zero rows of \code{taxa} give zero rows with these
 columns.
 }
 \description{
@@ -127,6 +129,23 @@ fixed intercepts plus the random effects of the node and its ancestors; for
 a taxon with records of its own, see below), \eqn{V_j} its conditional
 variance and the sum runs over the random levels below the node (the
 taxon's own genus and species, when they have no data).
+
+\strong{Binary, categorical and fuzzy-coded traits} (version 0.6.0). A
+probability or an affinity near 0 or 1 varies less between taxa than one
+near 0.5, as the variance \eqn{p(1-p)} of a binomial variable: the
+variances of the levels below the node, and between records, scale with
+the variance function of the node at its estimate,
+\eqn{v_j = \eta_j (1 - \eta_j)}{v_j = eta_j (1 - eta_j)} (at least
+\eqn{10^{-6}}{1e-6}):
+\deqn{\tau^2 = V_j + v_j \sum_{\ell\ \mathrm{missing}} \frac{\sigma^2_\ell}{\bar v_\ell} + v_j \frac{\sigma^2_{within}}{\bar v_{within}}}{tau^2 = V_j + v_j sum(s2_l / vbar_l, missing levels) + v_j s2_within / vbar_within}
+with \eqn{\bar v_\ell}{vbar_l} the mean of \eqn{v} over the parents of
+the nodes of level \eqn{\ell} in the data (for the records, over their
+taxa; \code{vmean} in the \code{components} of \code{\link[=get_reference]{get_reference()}}), so that
+\eqn{\sigma^2_\ell}{s2_l} is the variance of the level for a typical node.
+A taxon of a node near 0 or 1 gets a small SD, one of a node near 0.5 the
+largest. The variances are fitted as for the other traits; scaled in this
+way, the intervals of the taxa left out one at a time hold about 95 \\% of
+them whatever the probability (\code{vignette("validation", package = "btrets")}).
 \code{value} is \eqn{\eta_j}{eta_j} (\eqn{10^{\eta_j}}{10^eta_j} on the log10
 scale), \code{sd} is \eqn{\tau}{tau} and the interval
 \eqn{\eta_j \pm z\tau}{eta_j +/- z tau} (back-transformed on the log10
@@ -137,8 +156,10 @@ hundredths at most), and their SDs are those of each model.
 A taxon with records of its own, at the lowest level resolved by the data
 of the trait (\code{lowest_level} in \code{\link[=list_traits]{list_traits()}}: the species, or the genus
 of a trait coded by genus), keeps the mean of its \eqn{n} records, with
-\eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n}: its SD is that of a
-new record of the taxon. Where the variation between records of a taxon is
+\eqn{V_j = \sigma^2_{within}/n}{V_j = s2_within / n} (times
+\eqn{v_j/\bar v_{within}}{v_j / vbar_within} for binary, categorical and
+fuzzy-coded traits, with \eqn{v_j} at the estimate of the model for the
+taxon): its SD is that of a new record of the taxon. Where the variation between records of a taxon is
 not estimated (most sources give one record per taxon), the records are
 taken as known: \code{sd = 0} and \code{uncertainty = "none"}. The model gives the
 values of the other taxa, from their relatives. The levels below
@@ -155,12 +176,13 @@ crosses: a taxon whose node at the level with fixed intercepts is not in the
 data (a fish of a class without data), or that crosses a level with too few
 taxa to estimate its variance, is \code{"not_estimable"}.
 
-\strong{Simulation.} To carry the uncertainty to an analysis, draw each value
-from a normal distribution with mean \eqn{\eta_j} (the log10 of \code{value} on
-the log10 scale) and SD \code{sd}, cut at the bounds of the trait; draw the
-categories and modalities of a taxon and divide them by their sum. The
-draws of different taxa that share a node are correlated; this table does
-not hold those correlations.
+\strong{Simulation.} The values of taxa that share relatives are correlated:
+they rest on the estimates of the same nodes. To carry the uncertainty of
+the traits to an analysis of several taxa, use
+\link[=simulate.btrets_traits]{simulate()}: joint draws of all the values, with
+the errors that the models share between taxa (normal on the scale of the
+model for continuous traits, beta for binary traits, Dirichlet for the
+categories and modalities of a taxon).
 }
 \section{Missing values and zeros}{
 
@@ -212,6 +234,7 @@ the North American Benthological Society} 25: 730-755.
 }
 \seealso{
 \code{\link[=check_coverage]{check_coverage()}} for the level each trait would come from,
-\code{\link[=pivot_traits]{pivot_traits()}} for a table with one row per taxon, \code{\link[=cite_sources]{cite_sources()}} for
-the sources to cite.
+\code{\link[=pivot_traits]{pivot_traits()}} for a table with one row per taxon,
+\link[=simulate.btrets_traits]{simulate()} for joint draws of the values,
+\code{\link[=cite_sources]{cite_sources()}} for the sources to cite.
 }

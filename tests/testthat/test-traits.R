@@ -6,12 +6,14 @@ rows_of <- function(tr, id, trait) {
   d[d$taxon_id %in% id & d$trait %in% trait, , drop = FALSE]
 }
 
-comp_var <- function(ref, trait, level, modality = NA_character_) {
+comp_row <- function(ref, trait, level, modality = NA_character_) {
   cp <- ref$components
   cp <- cp[cp$trait == trait & cp$level == level & (if (is.na(modality)) is.na(cp$modality) else cp$modality %in% modality), ]
   stopifnot(nrow(cp) == 1L)
-  cp$variance
+  cp
 }
+comp_var <- function(...) comp_row(...)$variance
+comp_vmean <- function(...) comp_row(...)$vmean
 node_of <- function(ref, trait, level, name) {
   n <- ref$nodes
   n <- n[n$trait == trait & n$level == level & n$name == name, ]
@@ -38,9 +40,19 @@ test_that("a species with records of its own keeps their mean, with the SD of a 
   expect_identical(d$unit, c("um3", "cells", "proportion", "proportion"))
   expect_identical(d$sd_scale, c("log10", "log10", "linear", "linear"))
   # These traits estimate the variation between records of a taxon: the SD is
-  # that of a new record, s2_within (1 + 1/n), and the interval follows.
+  # that of a new record, s2_within (1 + 1/n), and the interval follows. For
+  # the binary traits (version 0.6.0), s2_within is scaled by the variance
+  # function of the taxon, p (1 - p) at the estimate of the model, over its
+  # mean over the records.
   w <- vapply(d$trait, function(t) comp_var(ref, t, "within"), numeric(1), USE.NAMES = FALSE)
-  expect_equal(d$sd, sqrt(w * (1 + 1 / d$n_records)), tolerance = 1e-6)
+  sp <- lapply(d$trait, function(t) node_of(ref, t, "species", "Microcystis aeruginosa"))
+  vf <- vapply(sp, function(n) n$vfun, numeric(1))
+  expect_true(all(is.na(vf[1:2])))
+  expect_true(all(vf[3:4] > 0 & vf[3:4] <= 0.25))
+  scale <- c(1, 1, vf[3:4] / vapply(d$trait[3:4], function(t) comp_vmean(ref, t, "within"), numeric(1),
+                                     USE.NAMES = FALSE))
+  expect_equal(d$sd, sqrt(w * scale * (1 + 1 / d$n_records)), tolerance = 1e-6)
+  expect_equal(d$sd^2, vapply(sp, function(n) n$pev, numeric(1)) + w * scale, tolerance = 1e-6)
   z <- stats::qnorm(0.975)
   expect_equal(d$lower[1:2], d$value[1:2] * 10^(-z * d$sd[1:2]))
   expect_equal(d$upper[1:2], d$value[1:2] * 10^(z * d$sd[1:2]))
@@ -126,9 +138,15 @@ test_that("a species without data takes the estimate of its family, with its SD"
   pev[is.na(pev)] <- 0
   expect_equal(d$value, est / sum(est))
   # The genus of the species is a new genus of the family; the species adds
-  # nothing (the data are coded by genus).
+  # nothing (the data are coded by genus). The variance of the genera scales
+  # with the variance function of the family for each modality, p (1 - p) at
+  # its estimate (version 0.6.0), over its mean over the families.
   g <- vapply(d$modality, function(m) comp_var(ref, "max_body_size", "genus", m), numeric(1), USE.NAMES = FALSE)
-  expect_equal(d$sd, sqrt(pev + g), tolerance = 1e-8)
+  vm <- vapply(d$modality, function(m) comp_vmean(ref, "max_body_size", "genus", m), numeric(1), USE.NAMES = FALSE)
+  vf <- nv$vfun[match(d$modality, nv$modality)]
+  vf[is.na(vf)] <- 0
+  expect_equal(vf[est > 0], pmax(est * (1 - est), 1e-6)[est > 0], tolerance = 1e-5)
+  expect_equal(d$sd, sqrt(pev + g * vf / vm), tolerance = 1e-8)
   # Between the means of its genera: mostly small.
   expect_true(d$value[2] > 0.75 && d$value[2] < 1)
 })

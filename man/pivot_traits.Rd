@@ -4,29 +4,41 @@
 \alias{pivot_traits}
 \title{One row per taxon and one column per trait or modality}
 \usage{
-pivot_traits(x, what = "value")
+pivot_traits(x, what = "value", draws = NULL)
 }
 \arguments{
-\item{x}{The result of \code{\link[=get_traits]{get_traits()}}.}
+\item{x}{The result of \code{\link[=get_traits]{get_traits()}}, or the draws of
+\link[=simulate.btrets_traits]{simulate()} on it.}
 
 \item{what}{The column of \code{x} to spread: \code{"value"} (default, the means),
 \code{"sd"} (their standard deviations, on the scale in \code{sd_scale} of \code{x}),
-\code{"lower"} or \code{"upper"} (the bounds of the prediction intervals).}
+\code{"lower"} or \code{"upper"} (the bounds of the prediction intervals). Only
+\code{"value"} for draws.}
+
+\item{draws}{For draws: \code{NULL} (default: all) or the numbers of the draws
+to return. Not used otherwise.}
 }
 \value{
 A data frame with one row per taxon, in the order of \code{x}:
 \code{taxon_id}, \code{scientific_name} (if in \code{x}) and the traits, in the order of
 the reference (only the traits present in \code{x}). Values not estimated are
-\code{NA}; the levels they come from are in \code{x} (\code{match_level}).
+\code{NA}; the levels they come from are in \code{x} (\code{match_level}). For draws,
+one row per draw and taxon (the taxa of the first draw, then those of
+the next one), with the number of the draw in a first column, \code{draw}.
 }
 \description{
 \code{pivot_traits()} turns the result of \code{\link[=get_traits]{get_traits()}} into a wide table, the
 usual input of analyses of functional diversity: one row per taxon, one
 column per continuous or binary trait, and one per modality of the
-categorical and fuzzy-coded traits (named \code{trait.modality}).
+categorical and fuzzy-coded traits (named \code{trait.modality}). With the
+draws of \link[=simulate.btrets_traits]{simulate()}, one such table per draw,
+stacked.
 }
 \examples{
 tr <- get_traits(example_taxa, traits = c("cell_biovolume_um3", "colonial", "trophic_mode"))
 pivot_traits(tr)
 pivot_traits(tr, what = "sd")
+# Two draws, one table each:
+sim <- simulate(tr, nsim = 2, seed = 1)
+pivot_traits(sim)
 }

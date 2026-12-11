@@ -35,26 +35,40 @@
 #'     geometric mean; the arithmetic mean or the probability of a binary
 #'     trait on the linear scale; `NA` for categorical and fuzzy-coded traits,
 #'     whose estimates are in `node_values`), `pev` (its conditional variance,
-#'     on the scale of the model), `estimable` (`FALSE` above the level with
+#'     on the scale of the model), `b` (the weight of the estimate of its
+#'     parent in its own, for the joint draws of
+#'     [simulate()][simulate.btrets_traits()]: given the parent, the node has
+#'     mean `value` + `b` (parent - its `value`) and variance `pev` - `b`^2
+#'     `pev` of the parent; 0 at the level with fixed intercepts and for the
+#'     nodes that keep the mean of their own records; `NA` at the root),
+#'     `vfun` (binary traits: the variance function of the node,
+#'     \eqn{p(1-p)}{p (1 - p)} at its estimate, at least \eqn{10^{-6}}{1e-6},
+#'     which scales the variances of the levels below it; see
+#'     [get_traits()]), `estimable` (`FALSE` above the level with
 #'     fixed intercepts, where the model gives no estimate), `n_records`
 #'     (records below the node), `resolution` (taxonomic levels at which the
 #'     sources resolved the data below the node, separated by `;`; `"tribe"`
 #'     and `"subfamily"` for data coded at those levels, records of their
 #'     family; `"unknown"` for data from expert consultation) and `sources`
 #'     (`source_id`, separated by `;`).
-#'   * `node_values`: the estimates (`value`, between 0 and 1) and conditional
-#'     variances (`pev`) of the categories and modalities of the categorical
-#'     and fuzzy-coded traits by node (`node_id`) and `modality`; modalities
-#'     without a row have estimate 0 and variance 0 (an observed 0 taken as
-#'     known).
+#'   * `node_values`: the estimates (`value`, between 0 and 1), conditional
+#'     variances (`pev`) and variance functions (`vfun`) of the categories and
+#'     modalities of the categorical and fuzzy-coded traits by node
+#'     (`node_id`) and `modality`; modalities without a row have estimate 0
+#'     and variance 0 (an observed 0 taken as known).
 #'   * `components`: the variance components of the models: one row per
 #'     `trait`, `modality` (`NA` for continuous and binary traits) and `level`
 #'     (`"kingdom"` to `"species"`, and `"within"`, the variation between
 #'     records of a taxon), with `role` (`"random"`, `"fixed"`, `"none"`: a
 #'     level whose variation cannot be estimated, or `"finer"`: below the
 #'     lowest random level), `df` (nodes that the level adds to the level
-#'     above; for `"within"`, records minus nodes of the lowest random level)
-#'     and `variance` (on the scale of the model; `Inf` for the fixed level).
+#'     above; for `"within"`, records minus nodes of the lowest random
+#'     level), `variance` (on the scale of the model; `Inf` for the fixed level) and,
+#'     for the random levels of binary, categorical and fuzzy-coded traits,
+#'     `vmean`: the mean of the variance function over the parents of the
+#'     nodes of the level (for `"within"`, over the taxa of the records), by
+#'     which the variance function of a node is divided to scale the variance
+#'     of the level below it (see [get_traits()]).
 #'   * `records`: the harmonized records: `record_id`, `trait`, `modality`
 #'     and `value` (continuous traits in their unit; binary traits 0 or 1;
 #'     categorical traits 1 for the category of the record; fuzzy-coded traits

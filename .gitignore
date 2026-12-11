@@ -7,6 +7,10 @@ inst/doc
 /Meta/
 *.Rcheck/
 *.tar.gz
+# The website of pkgdown is built by GitHub Actions on the branch gh-pages.
+docs/
+# Figures that R writes when a script plots outside a device.
+Rplots.pdf
 # The data of data-raw/ (original files, source registry, vocabulary and
 # intermediate tables) are not in this repository: the package holds only
 # the reference values of each taxon, with the sources to cite.

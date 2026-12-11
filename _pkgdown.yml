@@ -1,0 +1,47 @@
+url: https://stable-uv.github.io/btrets/
+
+template:
+  bootstrap: 5
+
+home:
+  title: "btrets: Functional Traits of Aquatic Taxa from Harmonized Databases"
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+
+reference:
+  - title: Taxa
+    desc: >
+      Classification of the taxa in the Catalogue of Life, and an example list.
+    contents:
+      - standardize_taxa
+      - example_taxa
+  - title: Traits
+    desc: >
+      The traits of the reference, the coverage of a list of taxa, the values
+      with their uncertainty, joint draws of them, and one row per taxon.
+    contents:
+      - list_traits
+      - check_coverage
+      - get_traits
+      - simulate.btrets_traits
+      - pivot_traits
+  - title: Reference tables and sources
+    contents:
+      - get_reference
+      - cite_sources
+  - title: The package
+    contents:
+      - btrets-package
+
+articles:
+  - title: Articles
+    navbar: ~
+    contents:
+      - azoxystrobin
+      - validation
+
+news:
+  cran_dates: false

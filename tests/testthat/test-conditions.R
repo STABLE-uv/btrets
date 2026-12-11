@@ -1,4 +1,4 @@
-# Tests for the condition helpers (template from the desarrollo-paquetes-r skill).
+# Tests for the condition helpers.
 
 test_that("abort_input() signals a classed error that names the caller", {
   f <- function(x) abort_input("`x` must be positive.", argument = "x")
@@ -7,6 +7,14 @@ test_that("abort_input() signals a classed error that names the caller", {
   expect_identical(conditionCall(err), quote(f(-1)))
   expect_identical(conditionMessage(err), "`x` must be positive.")
   expect_identical(err$argument, "x")
+})
+
+test_that("abort_internal() signals a classed error that asks for a report", {
+  f <- function() abort_internal("nodes not found")
+  err <- expect_error(f(), class = "btrets_error_internal")
+  expect_s3_class(err, "btrets_error")
+  expect_match(conditionMessage(err), "Internal error of btrets: nodes not found", fixed = TRUE)
+  expect_match(conditionMessage(err), "issues", fixed = TRUE)
 })
 
 test_that("warn_not_estimable() signals a classed warning", {

@@ -27,6 +27,9 @@ source registry, coverage) is that of *bmassa*, and its
 `standardize_taxa()` is that of *bmassa* with small changes (see
 `NEWS.md`).
 
+The documentation, with the vignettes, is on the website of the package:
+<https://stable-uv.github.io/btrets/>.
+
 ## Installation
 
 From GitHub, with its dependencies:
@@ -138,7 +141,7 @@ tr <- get_traits(example_taxa)
 #> estimated (no data up to the root, relatives too distant for the model, or a classification that
 #> cannot be matched); see `status` and `reason`.
 tr
-#> <btrets_traits> 18 taxa, 153 traits; max_level = root, level = 0.95; reference 0.4.0 (COL26.10 XR)
+#> <btrets_traits> 18 taxa, 153 traits; max_level = root, level = 0.95; reference 0.6.0 (COL26.10 XR)
 #>   549 of 597 combinations of taxon and trait estimated (from species 248, genus 248, family 43, order 10)
 #>   mean, sd and 95% prediction interval: from own records 363 (taken as known, sd = 0: 305), from relatives 186
 #>   not estimable: 48
@@ -147,19 +150,19 @@ tr
 d <- as.data.frame(tr)
 d[d$taxon_id == "t02" & d$trait %in% c("cell_biovolume_um3", "colonial"),
   c("trait", "value", "unit", "sd", "sd_scale", "lower", "upper", "match_level", "n_records")]
-#>                  trait    value       unit        sd sd_scale      lower    upper match_level
-#> 204 cell_biovolume_um3 79.65812        um3 0.4033844    log10 12.9006348 491.8686     species
-#> 290           colonial  1.00000 proportion 0.1722135   linear  0.6624678   1.0000     species
+#>                  trait    value       unit         sd sd_scale      lower    upper match_level
+#> 204 cell_biovolume_um3 79.65812        um3 0.40338445    log10 12.9006348 491.8686     species
+#> 290           colonial  1.00000 proportion 0.06454054   linear  0.8735029   1.0000     species
 #>     n_records
 #> 204         2
 #> 290         1
 d[d$taxon_id == "t12" & d$trait == "max_body_size",
   c("modality", "value", "sd", "lower", "upper", "match_level", "match_name")]
-#>      modality        value         sd     lower     upper match_level match_name
-#> 1373     tiny 0.0003123125 0.04299885 0.0000000 0.0845885      family   Baetidae
-#> 1374    small 0.8779614454 0.22377392 0.4393726 1.0000000      family   Baetidae
-#> 1375   medium 0.1212544006 0.22809650 0.0000000 0.5683153      family   Baetidae
-#> 1376    large 0.0004718415 0.13040594 0.0000000 0.2560628      family   Baetidae
+#>      modality        value         sd     lower      upper match_level match_name
+#> 1373     tiny 0.0003123125 0.02000424 0.0000000 0.03951991      family   Baetidae
+#> 1374    small 0.8779614454 0.24794260 0.3920029 1.00000000      family   Baetidae
+#> 1375   medium 0.1212544006 0.23046891 0.0000000 0.57296516      family   Baetidae
+#> 1376    large 0.0004718415 0.05820976 0.0000000 0.11456087      family   Baetidae
 ```
 
 The SD grows with the levels between a taxon and its relatives. The
@@ -208,12 +211,12 @@ pivot_traits(tr3)[, -2]
 #> 17      t17                 NA           NA                    NA                   NA                     NA
 #> 18      t18                 NA           NA                    NA                   NA                     NA
 pivot_traits(tr3, what = "sd")[1:5, -2]
-#>   taxon_id cell_biovolume_um3  colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
-#> 1      t01          0.4033844 0.1722135                    NA                   NA                     NA
-#> 2      t02          0.4033844 0.1722135                    NA                   NA                     NA
-#> 3      t03          0.5740996 0.1373320                    NA                   NA                     NA
-#> 4      t04          0.4033844 0.1722135                    NA                   NA                     NA
-#> 5      t05          0.5729354 0.1378237                    NA                   NA                     NA
+#>   taxon_id cell_biovolume_um3    colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
+#> 1      t01          0.4033844 0.180918003                    NA                   NA                     NA
+#> 2      t02          0.4033844 0.064540540                    NA                   NA                     NA
+#> 3      t03          0.5740996 0.038401782                    NA                   NA                     NA
+#> 4      t04          0.4033844 0.001228072                    NA                   NA                     NA
+#> 5      t05          0.5729354 0.063696670                    NA                   NA                     NA
 cite_sources(tr)[, c("source_id", "licence", "n_values")]
 #>                  source_id      licence n_values
 #> 1     amador_invertebrates    CC BY 4.0      100
@@ -226,6 +229,25 @@ cite_sources(tr)[, c("source_id", "licence", "n_values")]
 #> 8        rimet_druart_2018    CC BY 4.0       95
 #> 9         sarremejane_2020      CC0 1.0       51
 #> 10            trochet_2014    CC BY 4.0       15
+```
+
+Joint draws of all the values, with the errors that the models share
+between taxa of the same branch, to carry the uncertainty of the traits
+to an analysis (compute it in each draw); `pivot_traits()` gives one row
+per draw and taxon:
+
+``` r
+sim <- simulate(tr3, nsim = 100, seed = 1)
+sim
+#> <btrets_simulation> 100 joint draws of 74 values (40 estimated) of 18 taxa and 3 traits
+#>   max_level = root; reference 0.6.0 (COL26.10 XR); seed 1
+#> as.data.frame() gives one row per value and draw, pivot_traits() one row per draw and taxon; x$values holds the draws
+head(pivot_traits(sim)[, -3], 4)
+#>   draw taxon_id cell_biovolume_um3 colonial voltinism.semivoltine voltinism.univoltine voltinism.multivoltine
+#> 1    1      t01           214.9418        1                    NA                   NA                     NA
+#> 2    1      t02           190.0733        1                    NA                   NA                     NA
+#> 3    1      t03          3472.0499        0                    NA                   NA                     NA
+#> 4    1      t04         77531.5774        0                    NA                   NA                     NA
 ```
 
 The vignette `vignette("btrets")` goes through the same workflow step by
@@ -261,8 +283,16 @@ hold.
   the node, the variance of each level below the node (its own genus and
   species, when they have no data) and the variation between records of
   a taxon. A relative across a level whose variation the data cannot
-  estimate gives no value. `sd`, `lower`, `upper` and `uncertainty`
-  carry this; the categories and modalities of a taxon sum to 1.
+  estimate gives no value. For binary, categorical and fuzzy-coded
+  traits, the variances of the levels below the node and between records
+  scale with *p*(1 − *p*) of the node, as in a binomial variable. `sd`,
+  `lower`, `upper` and `uncertainty` carry this; the categories and
+  modalities of a taxon sum to 1.
+- **Joint draws.** `simulate()` draws the values of all the taxa at
+  once: the nodes from the root down, each given its parent, as in the
+  model, so that taxa estimated from the same nodes covary; normal on
+  the scale of the model for continuous traits, beta for binary traits
+  and Dirichlet for the categories and modalities of a taxon.
 - **Missing values.** A trait without data is never filled with zeros:
   it is a row with `value = NA`, `status` (`"not_estimable"` or
   `"not_applicable"`) and `reason`.
@@ -317,10 +347,11 @@ equations and with a dense calculation
 (`dev/validation/check_model.md`). Leaving out taxa one at a time, 95.1%
 of the values of 46 continuous traits fell inside their 95% intervals,
 and 23 of the 26 cell biovolumes measured in Tuesday Lake (Michigan), a
-lake that is not in the data, inside theirs; the SDs of the categories
-and modalities are a first approximation, too wide near 0 and 1 and too
-narrow in between (`vignette("validation")`). Version 0.5.0,
-experimental and not on CRAN.
+lake that is not in the data, inside theirs; with the variance function,
+the intervals of the binary traits and of the categories and modalities
+hold 90 to 99% of the taxa left out at every probability, where the same
+variances at every probability held 82 to 84% between 0.2 and 0.8
+(`vignette("validation")`). Version 0.6.0, experimental and not on CRAN.
 
 ## References
 

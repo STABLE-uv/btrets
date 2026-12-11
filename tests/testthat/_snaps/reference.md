@@ -3,7 +3,7 @@
     Code
       print(ref)
     Output
-      <btrets_reference> data version 0.4.0, built on 2026-12-10; taxonomy of the COL26.10 XR
+      <btrets_reference> data version 0.6.0, built on 2026-12-11; taxonomy of the COL26.10 XR
         rimet_druart_2018        1144 records; 19 traits (7 continuous, 5 binary, 6 categorical, 1 fuzzy) for phytoplankton
         amador_invertebrates      261 records; 10 traits (10 fuzzy) for zooplankton, macroinvertebrate
         laplace_treyture_2021     634 records; 49 traits (7 continuous, 28 binary, 13 categorical, 1 fuzzy) for phytoplankton

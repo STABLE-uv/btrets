@@ -35,26 +35,40 @@ scale of the trait: \eqn{10^\eta}{10^eta} on the log10 scale, the
 geometric mean; the arithmetic mean or the probability of a binary
 trait on the linear scale; \code{NA} for categorical and fuzzy-coded traits,
 whose estimates are in \code{node_values}), \code{pev} (its conditional variance,
-on the scale of the model), \code{estimable} (\code{FALSE} above the level with
+on the scale of the model), \code{b} (the weight of the estimate of its
+parent in its own, for the joint draws of
+\link[=simulate.btrets_traits]{simulate()}: given the parent, the node has
+mean \code{value} + \code{b} (parent - its \code{value}) and variance \code{pev} - \code{b}^2
+\code{pev} of the parent; 0 at the level with fixed intercepts and for the
+nodes that keep the mean of their own records; \code{NA} at the root),
+\code{vfun} (binary traits: the variance function of the node,
+\eqn{p(1-p)}{p (1 - p)} at its estimate, at least \eqn{10^{-6}}{1e-6},
+which scales the variances of the levels below it; see
+\code{\link[=get_traits]{get_traits()}}), \code{estimable} (\code{FALSE} above the level with
 fixed intercepts, where the model gives no estimate), \code{n_records}
 (records below the node), \code{resolution} (taxonomic levels at which the
 sources resolved the data below the node, separated by \verb{;}; \code{"tribe"}
 and \code{"subfamily"} for data coded at those levels, records of their
 family; \code{"unknown"} for data from expert consultation) and \code{sources}
 (\code{source_id}, separated by \verb{;}).
-\item \code{node_values}: the estimates (\code{value}, between 0 and 1) and conditional
-variances (\code{pev}) of the categories and modalities of the categorical
-and fuzzy-coded traits by node (\code{node_id}) and \code{modality}; modalities
-without a row have estimate 0 and variance 0 (an observed 0 taken as
-known).
+\item \code{node_values}: the estimates (\code{value}, between 0 and 1), conditional
+variances (\code{pev}) and variance functions (\code{vfun}) of the categories and
+modalities of the categorical and fuzzy-coded traits by node
+(\code{node_id}) and \code{modality}; modalities without a row have estimate 0
+and variance 0 (an observed 0 taken as known).
 \item \code{components}: the variance components of the models: one row per
 \code{trait}, \code{modality} (\code{NA} for continuous and binary traits) and \code{level}
 (\code{"kingdom"} to \code{"species"}, and \code{"within"}, the variation between
 records of a taxon), with \code{role} (\code{"random"}, \code{"fixed"}, \code{"none"}: a
 level whose variation cannot be estimated, or \code{"finer"}: below the
 lowest random level), \code{df} (nodes that the level adds to the level
-above; for \code{"within"}, records minus nodes of the lowest random level)
-and \code{variance} (on the scale of the model; \code{Inf} for the fixed level).
+above; for \code{"within"}, records minus nodes of the lowest random
+level), \code{variance} (on the scale of the model; \code{Inf} for the fixed level) and,
+for the random levels of binary, categorical and fuzzy-coded traits,
+\code{vmean}: the mean of the variance function over the parents of the
+nodes of the level (for \code{"within"}, over the taxa of the records), by
+which the variance function of a node is divided to scale the variance
+of the level below it (see \code{\link[=get_traits]{get_traits()}}).
 \item \code{records}: the harmonized records: \code{record_id}, \code{trait}, \code{modality}
 and \code{value} (continuous traits in their unit; binary traits 0 or 1;
 categorical traits 1 for the category of the record; fuzzy-coded traits

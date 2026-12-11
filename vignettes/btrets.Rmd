@@ -179,13 +179,10 @@ d[d$taxon_id == "t17" & d$trait %in% c("foraging_stratum", "snout_vent_length_mm
   c("trait", "modality", "value", "sd", "n_records", "uncertainty", "sources")]
 ```
 
-To carry the uncertainty to an analysis, draw each value from a normal
-distribution with mean `value` (its log10 on the log10 scale) and SD `sd`,
-cut at the bounds of the trait, and divide the draws of the categories of a
-taxon by their sum. `vignette("azoxystrobin")` does it for the functional
-diversity of a mesocosm experiment; `vignette("validation")` shows how well
-the SDs hold, and why those of the categories and modalities are only a
-first approximation.
+The SDs of binary, categorical and fuzzy-coded traits scale with the
+variance function of the node, *p*(1 − *p*) at its estimate: a taxon whose
+relatives are all alike gets a small SD, one whose relatives are split, the
+largest. `vignette("validation")` shows how well the SDs hold.
 
 ## 5. What cannot be estimated
 
@@ -212,7 +209,38 @@ pivot_traits(tr2)[example_taxa$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"
 pivot_traits(tr2, what = "sd")[example_taxa$taxon_id %in% c("t02", "t05", "t06", "t11", "t15"), -2]
 ```
 
-## 7. Sources
+## 7. Uncertainty in an analysis
+
+The values of taxa that share relatives rest on the estimates of the same
+nodes, so their errors are correlated. `simulate()` draws all the values of
+a result at once, with the errors that the models share between taxa:
+normal on the scale of the model for continuous traits (lognormal values on
+the log10 scale), beta for binary traits and Dirichlet for the categories
+and modalities of a taxon, which sum to 1 in every draw. Compute the
+quantity of interest in each draw, such as an index of functional diversity,
+and summarise it over the draws; `pivot_traits()` gives one row per draw and
+taxon:
+
+```{r simulate}
+sim <- simulate(tr2, nsim = 200, seed = 1)
+sim
+w <- pivot_traits(sim)
+w[w$taxon_id == "t15", -3][1:3, ]
+```
+
+The draws have the means and the SDs of `get_traits()`, here those of the
+voltinism of *Potamopyrgus antipodarum* (`t15`), taken from its order:
+
+```{r simulate-check}
+i <- sim$rows$taxon_id == "t15" & sim$rows$trait == "voltinism"
+cbind(sim$rows[i, c("modality", "value", "sd")], mean_draws = rowMeans(sim$values[i, ]),
+      sd_draws = apply(sim$values[i, ], 1, stats::sd))
+```
+
+`vignette("azoxystrobin")` does it for the functional diversity of a
+mesocosm experiment, with tests pooled over the draws.
+
+## 8. Sources
 
 `cite_sources()` lists the sources behind a result, with their licence and the
 number of values (taxon by trait) each one contributed. The values that rest
@@ -254,9 +282,14 @@ that they sum to 1 at every node.
 For a taxon matched to a node, the variance of the prediction is the
 conditional variance of the node, plus the variances of the levels below the
 node (its own genus and species, when they have no data), plus the
-variation between records of a taxon, when it is estimated. Leaving out taxa
-one at a time, about 95% of their values fell inside the 95% intervals
-predicted from their relatives (`vignette("validation")`).
+variation between records of a taxon, when it is estimated. For binary,
+categorical and fuzzy-coded traits these last two scale with the variance
+function of the node, *p*(1 − *p*) at its estimate, over its mean in the
+data (version 0.6.0). Leaving out taxa one at a time, about 95% of their
+values fell inside the 95% intervals predicted from their relatives, at
+every probability (`vignette("validation")`). The joint draws of
+`simulate()` use the weight of each node in the estimate of its children,
+from the same calculation on the tree.
 
 ## References
 

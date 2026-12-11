@@ -185,11 +185,11 @@ tapply(ne$trait, ne$taxon_id, paste, collapse = ", ")
 The further the relatives, the larger the SDs. *Daphnia* has data of its
 own genus, taken as known (`sd = 0`). The rotifer *Synchaeta* takes the
 profile of its order, Ploima: all tiny, like the three rotifer genera of the
-data, but with the SD of a new genus of an order, which adds the uncertainty
-of the estimate of the order to the variation between the families of an
-order and between the genera of a family. The model estimates that variation
-from all the invertebrates of the data, mostly insects, crustaceans and
-molluscs, and takes it as the same throughout the tree:
+data. Its SDs are those of the estimate of the order, from three genera: the
+variation between the families of an order and between the genera of a
+family, which the model estimates from all the invertebrates of the data,
+mostly insects, crustaceans and molluscs, scales with *p*(1 − *p*) of the
+order for each size class, and is 0 for an order all tiny:
 
 ```{r rotifer}
 d[d$taxon_id %in% c("daphnia_sp", "synchaeta") & d$trait == "max_body_size",
@@ -294,8 +294,7 @@ abundances <- function(g) {
   colnames(a) <- u$taxon_id
   a
 }
-functional_diversity <- function(traits) {
-  wide <- pivot_traits(traits)
+functional_diversity <- function(wide) {
   do.call(rbind, lapply(names(community_traits), function(g) {
     a <- abundances(g)
     b <- trait_blocks(wide, community_traits[[g]], colnames(a))
@@ -307,7 +306,7 @@ functional_diversity <- function(traits) {
     cbind(community = g, samples(counts[[g]]), fd)
   }))
 }
-fd <- functional_diversity(tr)
+fd <- functional_diversity(pivot_traits(tr))
 head(fd, 3)
 stats::aggregate(cbind(cwm_size, rao, fdis) ~ community + habitat, data = fd, FUN = mean)
 ```
@@ -410,38 +409,21 @@ par(op)
 ## The uncertainty of the traits
 
 The indices above take the traits of each unit as known, but they are the
-means of its relatives with data, with SDs. Drawing every value from a
-normal distribution with its mean and SD, on the scale of its model (the
-log10 of the cell biovolume), cut at 0 and 1 for probabilities and
-affinities, and dividing the categories and modalities of each profile by
-their sum (as `vignette("btrets")` describes), gives a plausible set of
-traits for all the units. Computing the indices and fitting the models
-again with each of 30 sets, and pooling the fits with Rubin's rules (the
-variance of the pooled estimate adds the mean variance within fits and the
-variance between them; Rubin 1987), with the degrees of freedom of Barnard &
-Rubin (1999) for small samples, carries that uncertainty into the effects.
-The values of the units are drawn independently, although units estimated
-from the same node share the error of its estimate.
+means of its relatives with data, with SDs. `simulate()` draws plausible
+sets of traits for all the units at once: each value with its mean and SD,
+on the scale of its model (normal for the log10 of the cell biovolume, beta
+for the probabilities, Dirichlet for the profiles of categories and
+affinities, which sum to 1 in every draw), and with the errors that the
+models share between units: units estimated from the same node take the
+same draw of it, and the nodes of a branch of the taxonomy move together
+(see `?simulate.btrets_traits`). `pivot_traits()` gives each draw with one
+row per unit. Computing the indices and fitting the models again with each
+of 30 draws, and pooling the fits with Rubin's rules (the variance of the
+pooled estimate adds the mean variance within fits and the variance between
+them; Rubin 1987), with the degrees of freedom of Barnard & Rubin (1999) for
+small samples, carries that uncertainty into the effects.
 
 ```{r draws}
-draw_traits <- function(x, n, seed) {
-  set.seed(seed)
-  e <- x$status == "estimated"
-  log10_scale <- e & x$sd_scale %in% "log10"
-  bounded <- e & x$unit %in% c("proportion", "affinity")
-  profile <- e & !is.na(x$modality)
-  key <- paste(x$taxon_id, x$trait)[profile]
-  lapply(seq_len(n), function(k) {
-    v <- x$value
-    z <- stats::rnorm(nrow(x))
-    v[log10_scale] <- 10^(log10(v[log10_scale]) + x$sd[log10_scale] * z[log10_scale])
-    v[bounded] <- pmin(pmax(v[bounded] + x$sd[bounded] * z[bounded], 0), 1)
-    total <- stats::ave(v[profile], key, FUN = sum)
-    v[profile] <- ifelse(total > 0, v[profile] / total, x$value[profile])
-    x$value <- v
-    x
-  })
-}
 pool <- function(fits) {
   m <- length(fits)
   df_com <- fits[[1]]$df
@@ -455,8 +437,9 @@ pool <- function(fits) {
              df = 1 / (lambda^2 / (m - 1) + 1 / df_obs))
 }
 n_draws <- 30
-draws <- draw_traits(tr, n_draws, seed = 1)
-fd_draws <- lapply(draws, functional_diversity)
+sim <- simulate(tr, nsim = n_draws, seed = 1)
+wide <- pivot_traits(sim)
+fd_draws <- lapply(split(wide, wide$draw), functional_diversity)
 tm_draws <- lapply(fd_draws, tank_means)
 pooled <- with_ci(by_index(function(g, i) {
   pool(lapply(tm_draws, function(m) {
@@ -467,8 +450,10 @@ pooled <- with_ci(by_index(function(g, i) {
 show(pooled)
 ```
 
-The effects on the phytoplankton and the macroinvertebrates barely change.
-Those on the zooplankton do, and its indices rise several times over:
+The effects on the phytoplankton and the zooplankton barely change. Those on
+the body size of the macroinvertebrates widen: the difference between the
+slopes of the two habitats is no longer clear. The indices themselves hardly
+move:
 
 ```{r levels}
 rbind(mean_traits = stats::aggregate(cbind(cwm_size, rao, fdis) ~ community, data = fd, FUN = mean),
@@ -476,31 +461,18 @@ rbind(mean_traits = stats::aggregate(cbind(cwm_size, rao, fdis) ~ community, dat
                                data = do.call(rbind, fd_draws), FUN = mean))
 ```
 
-The cause is the SDs of the rotifers seen above. Drawn from them, cut at 0
-and 1 and divided by their sum, the profile of *Synchaeta* moves away from
-the tiny class, to sizes that no rotifer reaches (all are under 2.5 mm):
+The rotifers, which take the profiles of their order or class, stay as
+they are: *Synchaeta* is tiny in every draw. The SD of the estimate of
+Ploima is not 0, but a mean at the edge of the scale leaves a value between
+0 and 1 no room to move, and the variation of the levels below it is 0:
 
 ```{r synchaeta}
-syn <- sapply(draws, function(x) x$value[x$taxon_id == "synchaeta" & x$trait == "max_body_size"])
-rownames(syn) <- c("tiny", "small", "medium", "large")
+i <- which(sim$rows$taxon_id == "synchaeta" & sim$rows$trait == "max_body_size")
+syn <- sim$values[i, ]
+rownames(syn) <- sim$rows$modality[i]
 rowMeans(syn)
 ```
 
-The draws thus make the rotifers distinct from each other and from the
-crustaceans, and the share of rotifers in the zooplankton rose with the
-concentration:
-
-```{r rotifers}
-rotifers <- taxa$taxon_id[taxa$phylum %in% "Rotifera"]
-a <- abundances("zooplankton")
-rot <- cbind(samples(zoo), share = rowSums(a[, colnames(a) %in% rotifers]) / rowSums(a))
-stats::aggregate(share ~ habitat + concentration, data = rot[rot$day > 0, ], FUN = mean)
-```
-
-With the drawn traits, that change of composition becomes a change of
-functional diversity. The pooled effects on the zooplankton are therefore
-not effects on its functional diversity, but on the share of taxa whose
-traits are unknown.
 
 ```{r discussion-helpers, include = FALSE}
 # Effects and intervals for the text.
@@ -513,11 +485,6 @@ pv <- function(tab, community, index, term) {
   r <- tab[tab$community == community & tab$index == index & tab$term == term, ]
   if (r$p < 0.001) "p < 0.001" else sprintf("p = %.3f", r$p)
 }
-share <- stats::aggregate(share ~ habitat + concentration, data = rot[rot$day > 0, ], FUN = mean)
-pct <- function(h, conc) {
-  sprintf("%.0f %%", 100 * share$share[share$habitat == h & share$concentration == conc])
-}
-tiny <- sprintf("%.2f", rowMeans(syn)[["tiny"]])
 p_lake <- range(point$p[point$term == "azoxystrobin, lake" & point$index %in% c("rao", "fdis") &
                         point$community %in% c("phytoplankton", "macroinvertebrate")])
 ```
@@ -559,35 +526,38 @@ other indices detectably.
 
 **How certain.** The traits are the means of relatives with data, not
 measurements of these populations. With their uncertainty carried into the
-models, the effects on the phytoplankton and on the macroinvertebrates stay
-much as they were: their units take their traits from genera and families with
-data. Those on the zooplankton do not, for a reason that lies in the SDs and
-not in the zooplankton. Most of its rotifers take the traits of their order,
-whose SDs come from the variation between the families and genera of all
-the invertebrates, which the model takes as the same throughout the tree;
-for the rotifers, which are all tiny, it is far too wide (with the drawn
-traits, the mean affinity of *Synchaeta* to the tiny class is `r tiny`
-instead of 1). The share of rotifers rose with the concentration, from
-`r pct("eutrophic_lake", 0)` to `r pct("eutrophic_lake", 200)` of the
-individuals in the lake and from `r pct("water_spring", 0)` to
-`r pct("water_spring", 200)` in the spring, and the drawn traits turn that
-change of composition into an apparent change of functional diversity.
-Before carrying the uncertainty of the traits into an analysis, look at
-where the values of each unit come from (`match_level`) and at their SDs:
-the zooplankton of this experiment would need traits of its own genera.
+models, the effects on the phytoplankton and on the zooplankton stay as they
+were. Those on the body size of the macroinvertebrates widen: the difference
+between the habitats holds
+(`r ci(pooled, "macroinvertebrate", "cwm_size", "habitat (spring - lake)")`,
+`r pv(pooled, "macroinvertebrate", "cwm_size", "habitat (spring - lake)")`),
+but that between the slopes of the fungicide in the two habitats is no
+longer clear
+(`r ci(pooled, "macroinvertebrate", "cwm_size", "spring vs lake")`,
+`r pv(pooled, "macroinvertebrate", "cwm_size", "spring vs lake")`): many of
+the units take the size classes of their family, uncertain where its genera
+differ in size. The zooplankton keeps its low diversity in every draw: its
+rotifers take the profiles of their order or class, all tiny in the data,
+which leave their draws no room to vary. That is what the data of the
+relatives say, not a measurement of these rotifers: before carrying the
+uncertainty of the traits into an analysis, look at where the values of
+each unit come from (`match_level`) and at their SDs; the zooplankton of
+this experiment would need traits of its own genera to tell its rotifers
+apart.
 
 **Other assumptions.** The indices weight the units by their numbers, not by
 their biomass; units with the same traits (larvae and adults of a beetle,
 units estimated from the same node) count as the same; and the effect of the
 concentration is taken as log-linear and constant from day 7 to day 56.
 
-In short, azoxystrobin changed the body size of the macroinvertebrates, in
-opposite directions in the two habitats, through the loss of small insects
-in the lake and of crustaceans in the spring, but not detectably the
-functional diversity of any community; and the water spring had larger
-macroinvertebrates than the lake. The uncertainty of the traits does not
-change these conclusions, but the functional diversity of the zooplankton
-cannot be judged from traits borrowed from orders and classes.
+In short, the water spring had larger macroinvertebrates than the lake, and
+azoxystrobin did not change the functional diversity of any community
+detectably. With the traits taken as known, the fungicide changed the body
+size of the macroinvertebrates in opposite directions in the two habitats,
+through the loss of small insects in the lake and of crustaceans in the
+spring; with the uncertainty of their traits, that difference is no longer
+clear. The functional diversity of the zooplankton cannot be judged from
+traits borrowed from orders and classes.
 
 ## What to cite
 

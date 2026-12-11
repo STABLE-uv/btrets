@@ -1,3 +1,49 @@
+# btrets 0.6.0
+
+* New `simulate()` method for the results of `get_traits()`: joint draws of
+  all the values, with the errors that the models share between taxa. The
+  estimates of the nodes are drawn from the root down, each given that of
+  its parent, with the means, variances and covariances of the model (the
+  weight of the parent in each node, `b`, is a new column of the nodes of
+  the reference); taxa matched to the same node take the same draw, and taxa
+  of a genus or species without data share its deviation. Continuous traits
+  are normal on the scale of their model, binary traits beta, and the
+  categories and modalities of a taxon Dirichlet, so that every draw stays
+  between 0 and 1 and the profiles sum to 1. The result, of class
+  `btrets_simulation`, has `print()` and `as.data.frame()` methods, as the
+  `simulate()` of *bmassa*.
+* `pivot_traits()` takes the draws of `simulate()` and gives one row per draw
+  and taxon (argument `draws`).
+* `get_traits()` keeps, in an attribute `"matching"`, the classification of
+  the taxa and the node of each value, for `simulate()`.
+* Website of the package, built with *pkgdown* and published with GitHub
+  Pages: <https://stable-uv.github.io/btrets/>.
+* `vignette("btrets")` has a section on the uncertainty in an analysis, and
+  `vignette("azoxystrobin")` carries it with `simulate()`.
+
+## Changes that alter results
+
+* Binary, categorical and fuzzy-coded traits: the variances of the levels
+  below a node, and between records of a taxon, now scale with the variance
+  function of the node, *p*(1 - *p*) at its estimate (at least 10^-6), over
+  its mean over the nodes of the data (`vmean`, a new column of the
+  components of the reference; `vfun`, new columns of the nodes and the
+  values of the nodes), as the variance of a binomial variable. A taxon of a
+  node near 0 or 1 gets a smaller SD, one of a node near 0.5 a larger one.
+  Leaving out taxa one at a time, the share inside the 95% intervals between
+  probabilities of 0.2 and 0.8 rose from 82-84% to 96-99%, and that near 0
+  and 1 stays at 97-99% (`vignette("validation")`). The estimates do not
+  change: scaling the variances inside the fit drew the estimates of sparse
+  branches towards their parents and predicted the taxa left out worse
+  (`dev/decisiones.md`).
+* The SD of a taxon with records of its own of these traits scales likewise
+  with the variance function at the estimate of the model for the taxon.
+* `vignette("azoxystrobin")`: with the joint draws, the rotifers keep the
+  tiny profile of their order in every draw, and the functional diversity of
+  the zooplankton no longer rises with the draws; the difference between the
+  effects of the fungicide on the size of the macroinvertebrates in the two
+  habitats becomes uncertain (p = 0.066).
+
 # btrets 0.5.0
 
 * New vignette `vignette("azoxystrobin")`: from the raw files of a mesocosm

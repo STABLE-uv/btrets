@@ -1,6 +1,6 @@
 # Checks of the hierarchical models against lme4
 
-Run on 2026-12-10 with R version 4.3.3 (2024-02-29), lme4 1.1.35.1, by `dev/validation/check_model.R`.
+Run on 2026-12-11 with R version 4.3.3 (2024-02-29), lme4 1.1.35.1, by `dev/validation/check_model.R`.
 
 ## 1. Variance components: tree REML against lme4
 
@@ -41,13 +41,13 @@ tree_posterior() against lme4 with the same variances: the estimates of the path
 
 ## 3. Dense calculation
 
-tree_posterior() against the conditional normal distribution of the nodes given the observations, computed with dense matrices and a Cholesky factor (fixed level and root with a prior variance 10^4 times that of the data, close to a flat prior), with the variances of `model_components.csv`. Nodes of the fixed and random levels above the lowest one.
+tree_posterior() against the conditional normal distribution of the nodes given the observations, computed with dense matrices and a Cholesky factor (fixed level and root with a prior variance 10^4 times that of the data, close to a flat prior), with the variances of `model_components.csv`. Nodes of the fixed and random levels above the lowest one; `b` (version 0.6.0, for the joint draws of simulate()), the covariance of a node of a random level with its parent over the variance of the parent, both given the observations.
 
-| Trait | Modality | Observations | Nodes | Max. difference of the estimates | Max. relative difference of the variances |
-|---|---|---|---|---|---|
-| clutch_size_n |  | 77 | 39 | 7.3e-05 | 4.5e-05 |
-| egg_diameter_mm |  | 62 | 37 | 4.5e-05 | 0.00011 |
-| explosive_breeding |  | 66 | 37 | 3.8e-05 | 7.6e-05 |
-| trophic_group_karabin | microfilter_sedimentator | 114 | 38 | 1.1e-05 | 6.7e-05 |
-| trophic_group_karabin | macrofilter_raptor | 114 | 38 | 1e-05 | 6.6e-05 |
+| Trait | Modality | Observations | Nodes | Max. difference of the estimates | Max. relative difference of the variances | Max. difference of b |
+|---|---|---|---|---|---|---|
+| clutch_size_n |  | 77 | 39 | 7.3e-05 | 4.5e-05 | 1.1e-10 |
+| egg_diameter_mm |  | 62 | 37 | 4.5e-05 | 0.00011 | 1.1e-10 |
+| explosive_breeding |  | 66 | 37 | 3.8e-05 | 7.6e-05 | 2.2e-10 |
+| trophic_group_karabin | microfilter_sedimentator | 114 | 38 | 1.1e-05 | 6.7e-05 | 5.1e-10 |
+| trophic_group_karabin | macrofilter_raptor | 114 | 38 | 1e-05 | 6.6e-05 | 4.8e-10 |
 

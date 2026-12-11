@@ -77,3 +77,15 @@ Brier score of the predicted probabilities or affinities of the taxa left out (s
 | binary | 37 | 3617 | 0.024 | 0.122 | 0.80 |
 | categorical | 36 | 1079 | 0.209 | 0.615 | 0.66 |
 | fuzzy | 34 | 1009 | 0.129 | 0.396 | 0.67 |
+
+Values with an SD (11684; 3527 with an SD of 0, traits that vary only between higher levels, left out), by predicted probability or affinity: share inside the 95% interval and SD of z, with the variances scaled by the variance function of the node (version 0.6.0) and with the same variances at every probability (up to 0.5.0).
+
+| Predicted | Values | Inside (scaled) | SD of z (scaled) | Inside (same variances) | SD of z (same variances) |
+|---|---|---|---|---|---|
+| < 0.05 | 7117 | 98.7% | 2.00 | 99.0% | 0.67 |
+| 0.05-0.2 | 1147 | 90.7% | 1.06 | 89.4% | 1.26 |
+| 0.2-0.4 | 863 | 96.3% | 0.95 | 84.4% | 1.62 |
+| 0.4-0.6 | 568 | 98.8% | 0.95 | 84.0% | 1.75 |
+| 0.6-0.8 | 416 | 97.4% | 0.97 | 82.5% | 1.61 |
+| 0.8-0.95 | 450 | 89.6% | 1.02 | 88.4% | 1.37 |
+| > 0.95 | 1123 | 96.9% | 1.53 | 97.4% | 1.06 |

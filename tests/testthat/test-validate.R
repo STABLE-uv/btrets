@@ -1,5 +1,4 @@
-# Tests for the input validators (template from the desarrollo-paquetes-r skill).
-# Delete the blocks of validators the package does not use.
+# Tests for the input validators.
 
 test_that("check_data_frame() accepts data frames and rejects other objects", {
   df <- data.frame(a = 1:2)
