@@ -13,8 +13,13 @@
 # the variances are right). Binary, categorical and fuzzy-coded traits: Brier
 # score of the predicted probabilities (summed over the modalities) and its
 # skill against the mean of all the other records.
-# Writes dev/validation/coverage_model.md. Run from the package root in a
-# UTF-8 locale: Rscript dev/validation/coverage_model.R
+# Writes dev/validation/coverage_model.md and, for the vignette "validation",
+# inst/extdata/validation/leave_one_out.csv.gz: one row per taxon left out,
+# trait and category or modality, with its group and classification, the level
+# of the node used (level), whether it could be estimated (bad), the
+# prediction (eta) and its SD (tau) on the scale of the model, the mean of its
+# own records (y) and that of all the other records (root). Run from the
+# package root in a UTF-8 locale: Rscript dev/validation/coverage_model.R
 
 source("data-raw/sources.R")
 source("data-raw/model_helpers.R")
@@ -101,6 +106,11 @@ for (t in vocab$trait) {
   if (v$trait_type %in% c("categorical", "fuzzy") && length(pick) > 30L) pick <- pick[seq_len(30L)]
   for (j in pick) {
     p <- predict_left_out(P, Y, mp$real, comps_t, des, j)
+    rj <- which(P[, low] == j)[1]
+    p$broad_group <- info$broad_group[rj]
+    p$phylum <- mp$names[rj, "phylum"]
+    p$class <- mp$names[rj, "class"]
+    p$taxon <- mp$names[rj, low]
     p$trait <- t
     p$type <- v$trait_type
     p$scale <- if (identical(v$mean, "geometric")) "log10" else "linear"
@@ -110,6 +120,17 @@ for (t in vocab$trait) {
 cont <- do.call(rbind, cont)
 cat_rows <- do.call(rbind, cat_rows)
 saveRDS(list(cont = cont, cat_rows = cat_rows), file.path(tempdir(), "coverage_model.rds"))
+
+# Results for the vignette "validation".
+cols <- c("trait", "type", "scale", "broad_group", "phylum", "class", "taxon", "modality", "level",
+          "bad", "eta", "tau", "y", "root")
+loo <- rbind(cont[cols], cat_rows[cols])
+loo$modality[loo$type == "continuous" | loo$type == "binary"] <- NA_character_
+for (v in c("eta", "tau", "y", "root")) loo[[v]] <- signif(loo[[v]], 5)
+dir.create("inst/extdata/validation", showWarnings = FALSE, recursive = TRUE)
+con <- gzfile("inst/extdata/validation/leave_one_out.csv.gz", "w")
+utils::write.csv(loo, con, row.names = FALSE, fileEncoding = "UTF-8")
+close(con)
 
 out <- c("# Coverage of the prediction intervals: taxa left out one at a time", "",
          sprintf("Run on %s by `dev/validation/coverage_model.R` (seed 20261210; up to %d taxa per trait, 30 for categorical and fuzzy-coded traits).",

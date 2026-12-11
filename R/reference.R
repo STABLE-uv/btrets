@@ -80,7 +80,7 @@
 #' Thompson 1971) to the records of all its sources (a trait fed by several
 #' sources pools their records). The restricted likelihood was computed
 #' exactly on the tree of the taxa, as the likelihood with flat priors on the
-#' fixed intercepts (Harville 1974): the fits are those of lme4 (Bates et al.
+#' fixed intercepts (Harville 1974): the fits are those of *lme4* (Bates et al.
 #' 2015), which cannot fit the many categories and modalities whose records of
 #' a taxon never differ (their variation between records is then 0). Every record has a path from the kingdom to the species: a rank
 #' missing in the middle of a classification is a node of its own, and a
@@ -103,7 +103,7 @@
 #' selection model. *Biometrics* 31: 423-447. \doi{10.2307/2529430}
 #'
 #' Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear mixed-effects
-#' models using lme4. *Journal of Statistical Software* 67(1): 1-48.
+#' models using *lme4*. *Journal of Statistical Software* 67(1): 1-48.
 #' \doi{10.18637/jss.v067.i01}
 #'
 #' @export

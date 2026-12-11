@@ -1,8 +1,36 @@
+# btrets 0.5.0
+
+* New vignette `vignette("azoxystrobin")`: from the raw files of a mesocosm
+  experiment with the fungicide azoxystrobin (Amador et al. 2024) to the
+  functional diversity of its phytoplankton, zooplankton and
+  macroinvertebrates (community-weighted mean of size, Rao's Q and FDis on
+  Gower dissimilarities) and the effects of the habitat and of the
+  fungicide, with the uncertainty of the traits carried into the tests by
+  draws pooled with Rubin's rules.
+* New vignette `vignette("validation")`: the values against the sources, the
+  calibration of the prediction intervals with taxa left out one at a time,
+  and an independent check with the cell biovolumes measured in Tuesday Lake
+  (Michigan; Cohen et al. 2003, Jonsson et al. 2005), as distributed by the
+  R package *cheddar* (Hudson et al. 2013).
+* Data for the vignettes in `inst/extdata/`: the raw counts and the design
+  of the experiment (CC BY 4.0) with the classification of its taxa
+  (`data-raw/azoxystrobin.R`), the nodes of Tuesday Lake (BSD 2-Clause) with
+  the classification of its phytoplankton (`data-raw/tuesday_lake.R`), and
+  the results of the taxa left out one at a time, which
+  `dev/validation/coverage_model.R` now saves.
+* The package has a logo.
+* Known limitation, shown by both vignettes: the SDs of the categories and
+  modalities of binary, categorical and fuzzy-coded traits come from models
+  with the same variances whatever the probability and throughout the tree.
+  They are too wide near 0 and 1 and in groups more uniform than the bulk of
+  the data (such as the rotifers in the traits of the invertebrates), and
+  too narrow in between. The SDs of the continuous traits are calibrated.
+
 # btrets 0.4.0
 
 * New source: FishBase (Froese and Pauly 2026, release 06/2026), the tables
   species, ecology, reproduc, maturity, popgrowth and fecundity read with
-  rfishbase (`data-raw/download_fishbase.R`, `data-raw/fishbase.R`). It
+  *rfishbase* (`data-raw/download_fishbase.R`, `data-raw/fishbase.R`). It
   covers the 20 175 species of fresh or brackish waters (marine-only species
   are left out) and only values observed for each species: those FishBase
   estimates from relatives or from empirical equations, marks as doubtful or
@@ -22,7 +50,7 @@
 * `list_traits("fish")` gives 27 traits (10 before).
 * Leaving out taxa one at a time, 95.1% of 4 395 values of 46 continuous
   traits fell inside their 95% intervals, and the variances fitted on the
-  tree agree with lme4 in 357 models (`dev/validation/`).
+  tree agree with *lme4* in 357 models (`dev/validation/`).
 
 ## Changes that alter results
 
@@ -65,11 +93,11 @@
   subspecies, sources) when at least 30 records repeat a taxon; otherwise the
   records of a taxon are taken as known. The variances are fitted by REML,
   with the restricted likelihood computed exactly on the tree of the taxa
-  (the fits are those of lme4, which cannot fit the many categories whose
+  (the fits are those of *lme4*, which cannot fit the many categories whose
   records of a taxon never differ), and the estimates and conditional
   variances of the nodes are the BLUPs and Henderson's prediction error
   variances, also computed exactly on the tree (`data-raw/model_helpers.R`,
-  `data-raw/fit_models.R`; checks against lme4 and against a dense
+  `data-raw/fit_models.R`; checks against *lme4* and against a dense
   calculation in `dev/validation/check_model.md`).
 * The SD of a value taken from relatives grows with each level between the
   taxon and the node it comes from (a new species of the genus, a new genus

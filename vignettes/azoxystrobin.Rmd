@@ -1,0 +1,627 @@
+---
+title: "Functional diversity in a mesocosm experiment with a fungicide"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Functional diversity in a mesocosm experiment with a fungicide}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<style>
+p, li { text-align: justify; }
+</style>
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 90, digits = 3)
+```
+
+```{r setup}
+library(btrets)
+```
+
+This vignette goes through a real data set, from the files of an experiment
+to a statistical test: it gives the taxa of the experiment their traits,
+computes the functional diversity of every sample, tests whether the habitat
+and a fungicide changed it, and carries the uncertainty of the traits into
+the tests.
+
+The data are those of Amador et al. (2024): 24 outdoor mesocosms of 1230 L
+(140 cm in diameter, 80 cm of water) with the communities of two habitats of
+the Albufera Natural Park (Valencia, Spain), a eutrophic lake and a water
+spring, exposed to the fungicide azoxystrobin (controls and 2, 20 and 200
+µg/L, applied twice 14 days apart; three mesocosms each). Phytoplankton,
+zooplankton and macroinvertebrates were sampled 7 days before the first
+application and 7, 21, 35 and 56 days after it. The package ships the raw
+files, the same as the R package *bmassa* (Amador & Rico 2026), under a
+CC BY 4.0 licence: please cite the article when you use them.
+
+## The raw files
+
+Four files: the design of the experiment and one table per community, as
+the counts were entered, one row per sample and one column per taxon. The
+phytoplankton are cells per millilitre, the zooplankton individuals per
+litre and the macroinvertebrates the individuals caught in the two traps
+(30 × 10 cm each) of each mesocosm and date. The treatment is `W` for the
+eutrophic lake and `S` for the water spring.
+
+```{r files}
+path <- function(file) system.file("extdata", "azoxystrobin", file, package = "btrets")
+design <- read.csv(path("design.csv"))
+phyto <- read.csv(path("phytoplankton.csv"), check.names = FALSE)
+zoo <- read.csv(path("zooplankton.csv"), check.names = FALSE)
+macro <- read.csv(path("macroinvertebrates.csv"), check.names = FALSE)
+head(design, 4)
+phyto[1:3, 1:6]
+```
+
+## Taxon units
+
+Each column of taxa is a taxon unit. Its label is turned into a scientific
+name: qualifiers such as "sp", "spp." and "(lineal)" go, and so do the life
+stages, since the traits are those of the taxon (the larvae and the adults of
+a beetle are two units with the same traits); misspellings are corrected.
+The nauplii are copepods, the water mites (Hydracarina) belong to the order
+Trombidiformes, and the small coccal algae are taken as green algae
+(Chlorophyta).
+
+```{r units}
+units <- rbind(
+  data.frame(broad_group = "phytoplankton", raw_name = names(phyto)[-(1:3)]),
+  data.frame(broad_group = "zooplankton", raw_name = names(zoo)[-(1:3)]),
+  data.frame(broad_group = "macroinvertebrate", raw_name = names(macro)[-(1:3)]))
+units$taxon_id <- gsub("^_+|_+$", "", gsub("[^a-z0-9]+", "_", tolower(units$raw_name)))
+nm <- sub(" \\(adult\\)$| larvae$| \\(small larva\\)$| pupa$| \\(lineal\\)$", "", units$raw_name)
+nm <- sub("(_| )spp?\\.?( [0-9]+)?( \\(small\\))?$", "", nm)
+fixes <- c(Dyctiosphaerium = "Dictyosphaerium", Ankystrodesmus = "Ankistrodesmus",
+           Chroccoccus = "Chroococcus", Pseudonitzschia = "Pseudo-nitzschia",
+           "Coccal < 5 um" = "Chlorophyta", Chidorus = "Chydorus", Leidigia = "Leydigia",
+           Ciclopoida = "Cyclopoida", Nauplii = "Copepoda",
+           "Brachionus havanensis" = "Brachionus havanaensis",
+           Orthocladineae = "Orthocladiinae", "Physella Acuta" = "Physella acuta",
+           Hydracarina = "Trombidiformes")
+fix <- nm %in% names(fixes)
+nm[fix] <- fixes[nm[fix]]
+units$scientific_name <- nm
+units[units$scientific_name != units$raw_name, c("raw_name", "scientific_name")][1:8, ]
+```
+
+Three labels are left out: *Vorticella*, a ciliate counted both in the
+phytoplankton and in the zooplankton; "Coccal colony", which names no taxon;
+and *Pleurogyra*, which is not in the Catalogue of Life.
+
+```{r drop}
+units <- units[!units$raw_name %in% c("Vorticella", "Coccal colony", "Pleurogyra"), ]
+table(units$broad_group)
+```
+
+## Classification
+
+`standardize_taxa()` gives each name the classification of the Catalogue of
+Life (COL XR), on which the models of the traits rest. The order of the
+dragonflies tells *Anisoptera* apart from a genus of bush crickets of the
+same name, and the classification given is kept for *Cyclopoida*,
+*Calanoida* and *Hirudinea*, which are not found by name in the COL XR:
+
+```{r hints}
+hints <- data.frame(
+  raw_name = c("Zygoptera", "Anisoptera", "Ciclopoida", "Calanoida", "Hirudinea"),
+  phylum = c("Arthropoda", "Arthropoda", "Arthropoda", "Arthropoda", "Annelida"),
+  class = c("Insecta", "Insecta", "Copepoda", "Copepoda", "Clitellata"),
+  order = c("Odonata", "Odonata", "Cyclopoida", "Calanoida", NA))
+k <- match(units$raw_name, hints$raw_name)
+for (col in c("phylum", "class", "order")) units[[col]] <- hints[[col]][k]
+```
+
+`standardize_taxa()` needs internet, so the vignette reads its result, kept
+with the data:
+
+```{r standardize, eval = FALSE}
+taxa <- standardize_taxa(units[c("taxon_id", "broad_group", "scientific_name", "phylum",
+                                 "class", "order")])
+```
+
+```{r standardize-stored}
+taxa <- read.csv(path("taxa.csv"), colClasses = "character")
+unique(stats::na.omit(taxa$col_release))
+```
+
+```{r check-stored, include = FALSE}
+# The stored classification is that of these units.
+stopifnot(identical(taxa$taxon_id, units$taxon_id),
+          identical(taxa$scientific_name, units$scientific_name))
+```
+
+Its notes (column `note`) are homonyms in other groups (*Cosmarium* is also
+a genus of plants) and the names not found.
+
+## Traits
+
+The functional diversity of a community is that of the traits shared by its
+units. For the phytoplankton, nine traits: the biovolume of the cell; the
+forms that change how cells sink, are eaten and take up nutrients
+(colonies, filaments, mucilage and a siliceous skeleton); motility
+(flagella) and buoyancy (aerotopes); nitrogen fixation (heterocytes); and the
+trophic mode (autotrophic, mixotrophic or heterotrophic). For the
+zooplankton and the macroinvertebrates, nine fuzzy-coded traits of the
+invertebrates: maximum body size, the duration of the life cycle and the
+number of generations a year, respiration, sclerotization, swimming,
+crawling, drift and the flight of the adults.
+
+```{r trait-sets}
+phyto_traits <- c("cell_biovolume_um3", "colonial", "filamentous", "mucilage",
+                  "siliceous_skeleton", "flagellate", "aerotopes", "heterocytes", "trophic_mode")
+invert_traits <- c("max_body_size", "life_cycle_duration", "voltinism", "respiration",
+                   "sclerotization", "swimming_ability", "crawling_capacity", "drift_occurrence",
+                   "adult_flying_strength")
+community_traits <- list(phytoplankton = phyto_traits, zooplankton = invert_traits,
+                         macroinvertebrate = invert_traits)
+```
+
+`check_coverage()` shows from which level of the taxonomy the values of
+each unit will come:
+
+```{r coverage}
+check_coverage(taxa, traits = c(phyto_traits, invert_traits))
+```
+
+Most phytoplankton units take their traits from their own genus. The traits
+of the invertebrates are coded by genus: the macroinvertebrates identified
+to family, or whose genus has no data, take those of their family, and the
+zooplankton those of their genus (most cladocerans), their family, their
+order (twelve of the sixteen rotifers) or their class (the copepods and the
+ostracods). Two units are left without some values: the ciliates
+(*Ciliophora*) counted in the phytoplankton, whose phylum is not in the data
+of its traits, get none, and the small coccal algae, without a class, get no
+colonies or filaments.
+
+```{r traits}
+tr <- get_traits(taxa, traits = c(phyto_traits, invert_traits))
+d <- as.data.frame(tr)
+ne <- d[d$status == "not_estimable", ]
+tapply(ne$trait, ne$taxon_id, paste, collapse = ", ")
+```
+
+The further the relatives, the larger the SDs. *Daphnia* has data of its
+own genus, taken as known (`sd = 0`). The rotifer *Synchaeta* takes the
+profile of its order, Ploima: all tiny, like the three rotifer genera of the
+data, but with the SD of a new genus of an order, which adds the uncertainty
+of the estimate of the order to the variation between the families of an
+order and between the genera of a family. The model estimates that variation
+from all the invertebrates of the data, mostly insects, crustaceans and
+molluscs, and takes it as the same throughout the tree:
+
+```{r rotifer}
+d[d$taxon_id %in% c("daphnia_sp", "synchaeta") & d$trait == "max_body_size",
+  c("taxon_id", "modality", "value", "sd", "match_level", "match_name")]
+```
+
+## Functional diversity
+
+Three indices for each sample, which weight the units by their relative
+abundances: the community-weighted mean (CWM) of body size, that is, of the
+log10 of the cell biovolume for the phytoplankton and of the size class (1,
+tiny, to 4, large, weighted by the affinities) for the invertebrates; Rao's
+quadratic entropy (Rao's Q), the mean dissimilarity of two individuals drawn
+at random (Botta-Dukát 2005); and the functional dispersion (FDis), the mean
+distance of the units to the weighted centroid of the community in the space
+of the traits (Laliberté & Legendre 2010).
+
+The dissimilarity of two units is that of Gower (1971), which takes traits
+of every type (Pavoine et al. 2009): the mean, over the traits, of a
+distance between 0 and 1. For a continuous trait, the difference of the
+values on the scale of its model (the log10, for the cell biovolume) divided
+by their range in the community; for a binary trait, the difference of the
+probabilities; for a categorical or fuzzy-coded trait, half the sum of the
+absolute differences between the two profiles. A trait without a value in
+either unit is left out of the mean for that pair. The positions of the
+units, for FDis, are the principal coordinates of the square roots of the
+dissimilarities (Laliberté & Legendre 2010). `pivot_traits()` gives the
+traits with one row per unit:
+
+```{r fd-functions}
+lt <- list_traits()
+continuous <- lt$trait[lt$trait_type == "continuous"]
+geometric <- lt$trait[lt$mean %in% "geometric"]
+
+# One matrix per trait: the units as rows, the trait or its modalities as columns
+trait_blocks <- function(wide, traits, ids) {
+  w <- wide[match(ids, wide$taxon_id), ]
+  lapply(stats::setNames(traits, traits), function(t) {
+    x <- as.matrix(w[grep(paste0("^", t, "(\\.|$)"), names(w))])
+    rownames(x) <- ids
+    if (t %in% geometric) log10(x) else x
+  })
+}
+
+# Gower dissimilarity: the mean over the traits of a distance between 0 and 1
+gower <- function(blocks) {
+  n <- nrow(blocks[[1]])
+  total <- matrix(0, n, n)
+  count <- matrix(0, n, n)
+  for (t in names(blocks)) {
+    x <- blocks[[t]]
+    if (t %in% continuous) {
+      dt <- abs(outer(x[, 1], x[, 1], "-")) / diff(range(x, na.rm = TRUE))
+    } else if (ncol(x) == 1) {
+      dt <- abs(outer(x[, 1], x[, 1], "-"))
+    } else {
+      dt <- as.matrix(stats::dist(x, method = "manhattan")) / 2
+    }
+    ok <- !is.na(dt)
+    total[ok] <- total[ok] + dt[ok]
+    count <- count + ok
+  }
+  structure(total / count, dimnames = list(rownames(blocks[[1]]), rownames(blocks[[1]])))
+}
+
+# Principal coordinates of the square roots of the dissimilarities
+pcoa <- function(D) {
+  J <- diag(nrow(D)) - 1 / nrow(D)
+  e <- eigen(-0.5 * J %*% D %*% J, symmetric = TRUE)
+  keep <- e$values > 1e-10 * e$values[1]
+  e$vectors[, keep, drop = FALSE] %*% diag(sqrt(e$values[keep]), sum(keep))
+}
+
+# CWM of size, Rao's Q and FDis of a sample (w, the abundances of the units)
+fd_indices <- function(w, D, coords, size) {
+  k <- w > 0
+  p <- w[k] / sum(w[k])
+  centroid <- colSums(coords[k, , drop = FALSE] * p)
+  c(cwm_size = sum(p * size[k]), rao = sum(outer(p, p) * D[k, k]),
+    fdis = sum(p * sqrt(rowSums(sweep(coords[k, , drop = FALSE], 2, centroid)^2))))
+}
+```
+
+Each table of counts is the matrix of abundances of its community, with the
+samples as rows. The tables have no identifier of the mesocosm: within a
+day, a treatment and a concentration, the three rows are the three
+replicates, always in the same order, and the design gives the mesocosm.
+Units without any trait (the ciliates of the phytoplankton) are left out:
+
+```{r samples}
+counts <- list(phytoplankton = phyto, zooplankton = zoo, macroinvertebrate = macro)
+samples <- function(x) {
+  replicate <- stats::ave(seq_len(nrow(x)), x$Day, x$Treatment, x$Concentration, FUN = seq_along)
+  k <- match(paste(x$Treatment, x$Concentration, replicate),
+             paste(design$treatment, design$concentration_ug_L, design$replicate))
+  data.frame(tank = design$tank[k], habitat = design$habitat[k],
+             concentration = x$Concentration, day = x$Day)
+}
+abundances <- function(g) {
+  u <- units[units$broad_group == g, ]
+  a <- as.matrix(counts[[g]][u$raw_name])
+  colnames(a) <- u$taxon_id
+  a
+}
+functional_diversity <- function(traits) {
+  wide <- pivot_traits(traits)
+  do.call(rbind, lapply(names(community_traits), function(g) {
+    a <- abundances(g)
+    b <- trait_blocks(wide, community_traits[[g]], colnames(a))
+    has_traits <- Reduce(`|`, lapply(b, function(x) rowSums(!is.na(x)) > 0))
+    b <- lapply(b, function(x) x[has_traits, , drop = FALSE])
+    D <- gower(b)
+    size <- if (g == "phytoplankton") b$cell_biovolume_um3[, 1] else drop(b$max_body_size %*% 1:4)
+    fd <- t(apply(a[, has_traits], 1, fd_indices, D = D, coords = pcoa(D), size = size))
+    cbind(community = g, samples(counts[[g]]), fd)
+  }))
+}
+fd <- functional_diversity(tr)
+head(fd, 3)
+stats::aggregate(cbind(cwm_size, rao, fdis) ~ community + habitat, data = fd, FUN = mean)
+```
+
+Almost all the zooplankton units are tiny and share most of their profiles,
+so their functional diversity is low; that of the macroinvertebrates, with
+snails, insects and crustaceans, is the highest.
+
+## Effects of the habitat and of azoxystrobin
+
+The habitat and the concentration were given to whole mesocosms, so the
+mesocosm is the unit of replication. Each index is averaged over the four
+samples of each mesocosm after the first application (days 7 to 56), and a
+linear model of the 24 means, with an intercept and a slope of the log
+concentration, log10(C + 1), in each habitat, gives four effects, with 95 %
+confidence intervals and p-values from Student's t with 20 degrees of
+freedom: the difference between the habitats in the controls
+(`habitat (spring - lake)`), the slope in each habitat (the change per
+tenfold increase of C + 1), and the difference between the two slopes
+(`spring vs lake`), which tests whether the habitat changes the effect of
+the fungicide.
+
+```{r effects}
+tank_means <- function(fd) {
+  m <- stats::aggregate(cbind(cwm_size, rao, fdis) ~ community + tank + habitat + concentration,
+                        data = fd[fd$day > 0, ], FUN = mean)
+  m$log_conc <- log10(m$concentration + 1)
+  m
+}
+terms <- rbind(`habitat (spring - lake)` = c(0, 1, 0, 0), `azoxystrobin, lake` = c(0, 0, 1, 0),
+               `azoxystrobin, spring` = c(0, 0, 0, 1), `spring vs lake` = c(0, 0, -1, 1))
+colnames(terms) <- c("(Intercept)", "habitatwater_spring", "habitateutrophic_lake:log_conc",
+                     "habitatwater_spring:log_conc")
+contrasts <- function(y, m) {
+  fit <- stats::lm(y ~ habitat + habitat:log_conc, data = m)
+  L <- terms[, names(stats::coef(fit))]
+  data.frame(term = rownames(terms), estimate = drop(L %*% stats::coef(fit)),
+             variance = diag(L %*% stats::vcov(fit) %*% t(L)), df = fit$df.residual,
+             row.names = NULL)
+}
+indices <- c("cwm_size", "rao", "fdis")
+by_index <- function(f) {
+  do.call(rbind, lapply(names(community_traits), function(g) {
+    do.call(rbind, lapply(indices, function(i) cbind(community = g, index = i, f(g, i))))
+  }))
+}
+with_ci <- function(x) {
+  se <- sqrt(x$variance)
+  q <- stats::qt(0.975, x$df)
+  data.frame(x[c("community", "index", "term", "estimate")], lower = x$estimate - q * se,
+             upper = x$estimate + q * se, p = 2 * stats::pt(-abs(x$estimate / se), x$df))
+}
+show <- function(x) {
+  x[c("estimate", "lower", "upper")] <- lapply(x[c("estimate", "lower", "upper")], round, 4)
+  x$p <- round(x$p, 3)
+  print(x, row.names = FALSE)
+}
+tm <- tank_means(fd)
+point <- with_ci(by_index(function(g, i) {
+  m <- tm[tm$community == g, ]
+  contrasts(m[[i]], m)
+}))
+show(point)
+```
+
+```{r plot-effects, fig.width = 7, fig.height = 4.8, dpi = 96, fig.cap = "Body size (top) and Rao's Q (bottom) of each mesocosm (mean of days 7 to 56) against the concentration of azoxystrobin, with the slopes fitted in each habitat (12 mesocosms per habitat). Only the macroinvertebrates show clear effects, on their size: larger in the water spring, and changed by the fungicide in opposite directions in the two habitats.", fig.alt = "Six panels: community-weighted mean body size (top row) and Rao's Q (bottom row) of the phytoplankton, the zooplankton and the macroinvertebrates of each mesocosm against the azoxystrobin concentration, in the eutrophic lake and the water spring, with a fitted line per habitat. The size of the macroinvertebrates rises with the concentration in the lake and falls in the spring."}
+cols <- c(eutrophic_lake = "#0072B2", water_spring = "#D55E00")
+pchs <- c(eutrophic_lake = 16, water_spring = 17)
+size_label <- list(phytoplankton = expression(Cell ~ biovolume ~ (log[10] ~ mu * m^3)),
+                   zooplankton = "Size class (1-4)", macroinvertebrate = "Size class (1-4)")
+at <- log10(c(0, 2, 20, 200) + 1)
+titles <- c(phytoplankton = "Phytoplankton", zooplankton = "Zooplankton",
+            macroinvertebrate = "Macroinvertebrates")
+op <- par(mfrow = c(2, 3), mar = c(2.2, 4, 1.6, 0.5), oma = c(1.8, 0, 1.6, 0),
+          mgp = c(2.6, 0.6, 0), tcl = -0.3, las = 1)
+par(cex = 0.75, cex.axis = 0.9, cex.main = 1, font.main = 1)
+for (i in c("cwm_size", "rao")) {
+  for (g in names(community_traits)) {
+    m <- tm[tm$community == g, ]
+    x <- m$log_conc + ifelse(m$habitat == "water_spring", 0.05, -0.05)
+    plot(x, m[[i]], col = cols[m$habitat], pch = pchs[m$habitat], xaxt = "n", xlab = "",
+         xlim = c(-0.15, 2.45), ylab = if (i == "rao") "Rao's Q" else size_label[[g]])
+    if (i == "cwm_size") title(main = titles[[g]], adj = 0)
+    axis(1, at = at, labels = if (i == "rao") c(0, 2, 20, 200) else FALSE)
+    for (h in names(cols)) {
+      mh <- m[m$habitat == h, ]
+      f <- stats::coef(stats::lm(mh[[i]] ~ mh$log_conc))
+      segments(0, f[1], max(at), f[1] + f[2] * max(at), col = cols[h], lwd = 1.5)
+    }
+  }
+}
+mtext("Azoxystrobin (µg/L)", side = 1, outer = TRUE, line = 0.5, cex = 0.75)
+par(xpd = NA)
+legend(grconvertX(0.5, "ndc"), grconvertY(1, "ndc"), xjust = 0.5, yjust = 1, horiz = TRUE,
+       legend = c("Eutrophic lake", "Water spring"), col = cols, pch = pchs, lwd = 1.5,
+       bty = "n")
+par(op)
+```
+
+## The uncertainty of the traits
+
+The indices above take the traits of each unit as known, but they are the
+means of its relatives with data, with SDs. Drawing every value from a
+normal distribution with its mean and SD, on the scale of its model (the
+log10 of the cell biovolume), cut at 0 and 1 for probabilities and
+affinities, and dividing the categories and modalities of each profile by
+their sum (as `vignette("btrets")` describes), gives a plausible set of
+traits for all the units. Computing the indices and fitting the models
+again with each of 30 sets, and pooling the fits with Rubin's rules (the
+variance of the pooled estimate adds the mean variance within fits and the
+variance between them; Rubin 1987), with the degrees of freedom of Barnard &
+Rubin (1999) for small samples, carries that uncertainty into the effects.
+The values of the units are drawn independently, although units estimated
+from the same node share the error of its estimate.
+
+```{r draws}
+draw_traits <- function(x, n, seed) {
+  set.seed(seed)
+  e <- x$status == "estimated"
+  log10_scale <- e & x$sd_scale %in% "log10"
+  bounded <- e & x$unit %in% c("proportion", "affinity")
+  profile <- e & !is.na(x$modality)
+  key <- paste(x$taxon_id, x$trait)[profile]
+  lapply(seq_len(n), function(k) {
+    v <- x$value
+    z <- stats::rnorm(nrow(x))
+    v[log10_scale] <- 10^(log10(v[log10_scale]) + x$sd[log10_scale] * z[log10_scale])
+    v[bounded] <- pmin(pmax(v[bounded] + x$sd[bounded] * z[bounded], 0), 1)
+    total <- stats::ave(v[profile], key, FUN = sum)
+    v[profile] <- ifelse(total > 0, v[profile] / total, x$value[profile])
+    x$value <- v
+    x
+  })
+}
+pool <- function(fits) {
+  m <- length(fits)
+  df_com <- fits[[1]]$df
+  q <- sapply(fits, `[[`, "estimate")
+  w <- rowMeans(sapply(fits, `[[`, "variance"))
+  b <- apply(q, 1, stats::var)
+  total <- w + (1 + 1 / m) * b
+  lambda <- (1 + 1 / m) * b / total
+  df_obs <- (df_com + 1) / (df_com + 3) * df_com * (1 - lambda)
+  data.frame(term = fits[[1]]$term, estimate = rowMeans(q), variance = total,
+             df = 1 / (lambda^2 / (m - 1) + 1 / df_obs))
+}
+n_draws <- 30
+draws <- draw_traits(tr, n_draws, seed = 1)
+fd_draws <- lapply(draws, functional_diversity)
+tm_draws <- lapply(fd_draws, tank_means)
+pooled <- with_ci(by_index(function(g, i) {
+  pool(lapply(tm_draws, function(m) {
+    m <- m[m$community == g, ]
+    contrasts(m[[i]], m)
+  }))
+}))
+show(pooled)
+```
+
+The effects on the phytoplankton and the macroinvertebrates barely change.
+Those on the zooplankton do, and its indices rise several times over:
+
+```{r levels}
+rbind(mean_traits = stats::aggregate(cbind(cwm_size, rao, fdis) ~ community, data = fd, FUN = mean),
+      draws = stats::aggregate(cbind(cwm_size, rao, fdis) ~ community,
+                               data = do.call(rbind, fd_draws), FUN = mean))
+```
+
+The cause is the SDs of the rotifers seen above. Drawn from them, cut at 0
+and 1 and divided by their sum, the profile of *Synchaeta* moves away from
+the tiny class, to sizes that no rotifer reaches (all are under 2.5 mm):
+
+```{r synchaeta}
+syn <- sapply(draws, function(x) x$value[x$taxon_id == "synchaeta" & x$trait == "max_body_size"])
+rownames(syn) <- c("tiny", "small", "medium", "large")
+rowMeans(syn)
+```
+
+The draws thus make the rotifers distinct from each other and from the
+crustaceans, and the share of rotifers in the zooplankton rose with the
+concentration:
+
+```{r rotifers}
+rotifers <- taxa$taxon_id[taxa$phylum %in% "Rotifera"]
+a <- abundances("zooplankton")
+rot <- cbind(samples(zoo), share = rowSums(a[, colnames(a) %in% rotifers]) / rowSums(a))
+stats::aggregate(share ~ habitat + concentration, data = rot[rot$day > 0, ], FUN = mean)
+```
+
+With the drawn traits, that change of composition becomes a change of
+functional diversity. The pooled effects on the zooplankton are therefore
+not effects on its functional diversity, but on the share of taxa whose
+traits are unknown.
+
+```{r discussion-helpers, include = FALSE}
+# Effects and intervals for the text.
+f2 <- function(x) sprintf(if (abs(x) < 0.005 && x != 0) "%.3f" else "%.2f", x)
+ci <- function(tab, community, index, term) {
+  r <- tab[tab$community == community & tab$index == index & tab$term == term, ]
+  sprintf("%s [%s, %s]", f2(r$estimate), f2(r$lower), f2(r$upper))
+}
+pv <- function(tab, community, index, term) {
+  r <- tab[tab$community == community & tab$index == index & tab$term == term, ]
+  if (r$p < 0.001) "p < 0.001" else sprintf("p = %.3f", r$p)
+}
+share <- stats::aggregate(share ~ habitat + concentration, data = rot[rot$day > 0, ], FUN = mean)
+pct <- function(h, conc) {
+  sprintf("%.0f %%", 100 * share$share[share$habitat == h & share$concentration == conc])
+}
+tiny <- sprintf("%.2f", rowMeans(syn)[["tiny"]])
+p_lake <- range(point$p[point$term == "azoxystrobin, lake" & point$index %in% c("rao", "fdis") &
+                        point$community %in% c("phytoplankton", "macroinvertebrate")])
+```
+
+## Discussion
+
+What can be concluded about the effects of the habitat and of azoxystrobin
+on the functional traits of the three communities?
+
+**The fungicide.** Azoxystrobin did not change the functional diversity of
+any community detectably. In the eutrophic lake, Rao's Q and FDis of the
+phytoplankton and of the macroinvertebrates tended to decrease with the
+concentration (FDis of the macroinvertebrates,
+`r ci(point, "macroinvertebrate", "fdis", "azoxystrobin, lake")` per tenfold
+increase), but without clear evidence (p from `r sprintf("%.2f", p_lake[1])`
+to `r sprintf("%.2f", p_lake[2])`). What changed was the body size of the
+macroinvertebrates, in opposite directions in each habitat: it tended to
+rise with the concentration in the lake
+(`r ci(point, "macroinvertebrate", "cwm_size", "azoxystrobin, lake")` size
+classes per tenfold increase) and to fall in the spring
+(`r ci(point, "macroinvertebrate", "cwm_size", "azoxystrobin, spring")`), and
+the two slopes differ clearly
+(`r ci(point, "macroinvertebrate", "cwm_size", "spring vs lake")`,
+`r pv(point, "macroinvertebrate", "cwm_size", "spring vs lake")`). This agrees with the populations that Amador et al. (2024) found affected:
+small insects in the lake, such as the bug *Micronecta scholtzi* and the
+chironomids, and in the spring the crustaceans *Echinogammarus* and
+*Dugastella valentina*, larger, with more chironomids at the highest
+concentrations. The fungicide shifted the mean size of the
+macroinvertebrates without changing the dispersion of their traits
+detectably.
+
+**The habitat.** The macroinvertebrates of the water spring were larger than
+those of the lake
+(`r ci(point, "macroinvertebrate", "cwm_size", "habitat (spring - lake)")`
+size classes in the controls,
+`r pv(point, "macroinvertebrate", "cwm_size", "habitat (spring - lake)")`),
+with more crustaceans and fewer small insects. The habitat did not change the
+other indices detectably.
+
+**How certain.** The traits are the means of relatives with data, not
+measurements of these populations. With their uncertainty carried into the
+models, the effects on the phytoplankton and on the macroinvertebrates stay
+much as they were: their units take their traits from genera and families with
+data. Those on the zooplankton do not, for a reason that lies in the SDs and
+not in the zooplankton. Most of its rotifers take the traits of their order,
+whose SDs come from the variation between the families and genera of all
+the invertebrates, which the model takes as the same throughout the tree;
+for the rotifers, which are all tiny, it is far too wide (with the drawn
+traits, the mean affinity of *Synchaeta* to the tiny class is `r tiny`
+instead of 1). The share of rotifers rose with the concentration, from
+`r pct("eutrophic_lake", 0)` to `r pct("eutrophic_lake", 200)` of the
+individuals in the lake and from `r pct("water_spring", 0)` to
+`r pct("water_spring", 200)` in the spring, and the drawn traits turn that
+change of composition into an apparent change of functional diversity.
+Before carrying the uncertainty of the traits into an analysis, look at
+where the values of each unit come from (`match_level`) and at their SDs:
+the zooplankton of this experiment would need traits of its own genera.
+
+**Other assumptions.** The indices weight the units by their numbers, not by
+their biomass; units with the same traits (larvae and adults of a beetle,
+units estimated from the same node) count as the same; and the effect of the
+concentration is taken as log-linear and constant from day 7 to day 56.
+
+In short, azoxystrobin changed the body size of the macroinvertebrates, in
+opposite directions in the two habitats, through the loss of small insects
+in the lake and of crustaceans in the spring, but not detectably the
+functional diversity of any community; and the water spring had larger
+macroinvertebrates than the lake. The uncertainty of the traits does not
+change these conclusions, but the functional diversity of the zooplankton
+cannot be judged from traits borrowed from orders and classes.
+
+## What to cite
+
+The data: Amador et al. (2024). The sources of the traits used:
+
+```{r sources}
+src <- cite_sources(tr)
+src[, c("source_id", "n_values")]
+```
+
+## References
+
+- Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,
+  Crettaz Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the
+  fungicide azoxystrobin in two habitats representative of Mediterranean
+  coastal wetlands: a mesocosm experiment. *Aquatic Toxicology* 267, 106828.
+  <https://doi.org/10.1016/j.aquatox.2023.106828>
+- Amador Crespo P, Rico A (2026). *bmassa*: Biomass of Aquatic Taxa from
+  Abundances and Body Sizes. R package version 0.7.0.
+  <https://github.com/STABLE-uv/bmassa>
+- Barnard J, Rubin DB (1999). Small-sample degrees of freedom with multiple
+  imputation. *Biometrika* 86(4), 948-955.
+  <https://doi.org/10.1093/biomet/86.4.948>
+- Botta-Dukát Z (2005). Rao's quadratic entropy as a measure of functional
+  diversity based on multiple traits. *Journal of Vegetation Science* 16(5),
+  533-540. <https://doi.org/10.1111/j.1654-1103.2005.tb02393.x>
+- Gower JC (1971). A general coefficient of similarity and some of its
+  properties. *Biometrics* 27(4), 857-871. <https://doi.org/10.2307/2528823>
+- Laliberté E, Legendre P (2010). A distance-based framework for measuring
+  functional diversity from multiple traits. *Ecology* 91(1), 299-305.
+  <https://doi.org/10.1890/08-2244.1>
+- Pavoine S, Vallet J, Dufour A-B, Gachet S, Daniel H (2009). On the
+  challenge of treating various types of variables: application for
+  improving the measurement of functional diversity. *Oikos* 118(3),
+  391-402. <https://doi.org/10.1111/j.1600-0706.2008.16668.x>
+- Rubin DB (1987). *Multiple Imputation for Nonresponse in Surveys*. Wiley,
+  New York.

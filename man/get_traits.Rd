@@ -27,7 +27,7 @@ broad group) or a character vector of traits (see \code{\link[=list_traits]{list
 
 \item{max_level}{Highest taxonomic level from which values may be taken:
 \code{"species"}, \code{"genus"}, \code{"family"}, \code{"order"}, \code{"class"}, \code{"phylum"},
-\code{"kingdom"} or \code{"root"} (default: no limit, as in bmassa; the root is all
+\code{"kingdom"} or \code{"root"} (default: no limit, as in \emph{bmassa}; the root is all
 the taxa with data for the trait). The standard deviation already grows
 with the levels taken from relatives; a lower \code{max_level} leaves the
 taxa with distant relatives without values.}
@@ -105,7 +105,7 @@ the sources behind it.
 \strong{Model.} For each trait, and each category or modality of the
 categorical and fuzzy-coded traits, the reference holds a hierarchical
 model fitted to the records of the sources, as the models of typical masses
-of bmassa:
+of \emph{bmassa}:
 \deqn{y = \mu + a_{kingdom} + a_{phylum} + \dots + a_{species} + e}{y = mu + a_kingdom + a_phylum + ... + a_species + e}
 with \eqn{y} the log10 of the value (traits averaged with geometric means),
 the value (those averaged with arithmetic means), 0 or 1 (binary traits),

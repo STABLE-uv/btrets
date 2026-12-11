@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Edit README.Rmd and render it with rmarkdown::render("README.Rmd", output_format = rmarkdown::github_document(html_preview = FALSE)) after installing the package. -->
 
-# *btrets*
+# *btrets* <img src="man/figures/logo.png" align="right" height="139" alt="btrets logo" />
 
 <!-- badges: start -->
 
@@ -9,6 +9,8 @@
 [![Lifecycle:
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
+
+<div align="justify">
 
 *btrets* gives the functional traits of aquatic taxa (phytoplankton,
 zooplankton, macroinvertebrates, fish and amphibians in this version)
@@ -226,8 +228,12 @@ cite_sources(tr)[, c("source_id", "licence", "n_values")]
 #> 10            trochet_2014    CC BY 4.0       15
 ```
 
-The vignette (`vignette("btrets")`) goes through the same workflow step
-by step.
+The vignette `vignette("btrets")` goes through the same workflow step by
+step; `vignette("azoxystrobin")` takes the traits of the taxa of a
+mesocosm experiment to their functional diversity and to the effects of
+a fungicide, with the uncertainty of the traits; and
+`vignette("validation")` shows how well the values and their intervals
+hold.
 
 ## Methods and decisions
 
@@ -246,7 +252,8 @@ by step.
   The variances are fitted by REML, and the estimates of the nodes and
   their conditional variances are the BLUPs and Henderson’s prediction
   error variances, computed exactly on the tree of the taxa (the same as
-  lme4). A trait fed by several sources pools their records.
+  *lme4*, Bates et al. 2015). A trait fed by several sources pools their
+  records.
 - **Predictions.** For a taxon, `get_traits()` takes the first node with
   data from its own rank up (to `max_level`, by default the root): its
   mean is the estimate of that node (the mean of its own records, for a
@@ -280,13 +287,13 @@ by step.
     (Sarremejane et al. 2020: dispersal traits of European aquatic
     macroinvertebrates);
   - fish: FishBase (Froese and Pauly 2026, release 06/2026, read with
-    rfishbase: length, weight, longevity, salinity, position in the
-    water column, migration, body shape, trophic level, feeding,
-    reproductive guilds, parental care, fertilization, and the studies
-    of maturity, growth and fecundity of the 20 175 species of fresh and
-    brackish waters; licence CC BY-NC 4.0, non-commercial use only) and
-    FISHMORPH (Brosse et al. 2021: nine morphological ratios of 8 342
-    freshwater species);
+    *rfishbase*, Boettiger et al. 2012: length, weight, longevity,
+    salinity, position in the water column, migration, body shape,
+    trophic level, feeding, reproductive guilds, parental care,
+    fertilization, and the studies of maturity, growth and fecundity of
+    the 20 175 species of fresh and brackish waters; licence CC BY-NC
+    4.0, non-commercial use only) and FISHMORPH (Brosse et al. 2021:
+    nine morphological ratios of 8 342 freshwater species);
   - amphibians: AmphiBIO (Oliveira et al. 2017: ecology, size, life
     history and development of 6 776 species) and the European
     amphibians of Trochet et al. (2014) (size, eggs, larvae, clutch,
@@ -304,10 +311,25 @@ by step.
 
 The values of `get_traits()` were checked against the original files of
 the ten sources, read and averaged by hand outside the package
-(`dev/validation/results.md`). The fits of the models agree with lme4,
-and the estimates and variances of the nodes with lme4 and Henderson’s
+(`dev/validation/results.md`). The fits of the models agree with *lme4*,
+and the estimates and variances of the nodes with *lme4* and Henderson’s
 equations and with a dense calculation
 (`dev/validation/check_model.md`). Leaving out taxa one at a time, 95.1%
-of the values of 46 continuous traits fell inside their 95% intervals
-(`dev/validation/coverage_model.md`). Version 0.4.0, experimental and
-not on CRAN.
+of the values of 46 continuous traits fell inside their 95% intervals,
+and 23 of the 26 cell biovolumes measured in Tuesday Lake (Michigan), a
+lake that is not in the data, inside theirs; the SDs of the categories
+and modalities are a first approximation, too wide near 0 and 1 and too
+narrow in between (`vignette("validation")`). Version 0.5.0,
+experimental and not on CRAN.
+
+## References
+
+- Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear
+  mixed-effects models using *lme4*. *Journal of Statistical Software*
+  67(1), 1-48. <https://doi.org/10.18637/jss.v067.i01>
+- Boettiger C, Temple Lang D, Wainwright PC (2012). *rfishbase*:
+  exploring, manipulating and visualizing FishBase data from R. *Journal
+  of Fish Biology* 81(6), 2030-2039.
+  <https://doi.org/10.1111/j.1095-8649.2012.03464.x>
+
+</div>

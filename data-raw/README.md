@@ -1,7 +1,8 @@
 # data-raw
 
 Scripts and tables that build the reference of *btrets* (`R/sysdata.rda`,
-object `ref_tables`) and the example data (`data/example_taxa.rda`). This
+object `ref_tables`), the example data (`data/example_taxa.rda`) and the data
+of the vignettes (`inst/extdata/`). This
 folder is excluded from the package tarball (`.Rbuildignore`). The public
 repository holds only the scripts and this file; the tables (source registry,
 vocabulary, manual corrections and `derived/`) are in the development
@@ -48,6 +49,8 @@ Run the scripts from the package root, in a UTF-8 locale (for instance
 | `fit_models.R` | `derived/model_components.csv`, `derived/model_fits.csv`, `derived/model_fit_log.md` | Variance components of the hierarchical model of each trait and of each category or modality, fitted by REML on the tree of the taxa (`model_helpers.R`, where the model is described). Packages *minqa* and *parallel* (`BTRETS_CORES` cores, default 2); about five minutes on two cores. |
 | `build_reference.R` | `R/sysdata.rda`, `derived/build_reference_log.md` | Nodes of the taxonomy with the estimates of the models and their conditional variances, and the components (see the header of the script); it stops if the components are not those of the data (run `fit_models.R` again). Sources whose records cannot be redistributed are left out unless `BTRETS_INCLUDE_PENDING = "true"` (a build that is not distributed). |
 | `examples.R` | `data/example_taxa.rda` | Internet; packages *pkgload*, *usethis*. |
+| `azoxystrobin.R` | `inst/extdata/azoxystrobin/` | Raw counts and design of the mesocosm experiment of Amador et al. (2024), from its workbook (`BTRETS_AZOXY_XLSX`, package *readxl*) or copied from *bmassa*, with their MD5; with `BTRETS_AZOXY_TAXA = "true"`, the classification of the taxon units of the vignette (`taxa.csv`; internet). |
+| `tuesday_lake.R` | `inst/extdata/tuesday_lake/` | Nodes of Tuesday Lake 1984 and 1986 (Jonsson et al. 2005), from *cheddar* or copied from *bmassa*, with their MD5, and the classification of its phytoplankton (`taxa.csv`; internet). |
 | `check_permissions.R` | report | With `--release`, an error if `R/sysdata.rda` holds records of a source that cannot be redistributed. |
 
 ## Tables

@@ -76,7 +76,7 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #'   broad group) or a character vector of traits (see [list_traits()]).
 #' @param max_level Highest taxonomic level from which values may be taken:
 #'   `"species"`, `"genus"`, `"family"`, `"order"`, `"class"`, `"phylum"`,
-#'   `"kingdom"` or `"root"` (default: no limit, as in bmassa; the root is all
+#'   `"kingdom"` or `"root"` (default: no limit, as in *bmassa*; the root is all
 #'   the taxa with data for the trait). The standard deviation already grows
 #'   with the levels taken from relatives; a lower `max_level` leaves the
 #'   taxa with distant relatives without values.
@@ -140,7 +140,7 @@ list_traits <- function(broad_group = NULL, reference = get_reference()) {
 #' **Model.** For each trait, and each category or modality of the
 #' categorical and fuzzy-coded traits, the reference holds a hierarchical
 #' model fitted to the records of the sources, as the models of typical masses
-#' of bmassa:
+#' of *bmassa*:
 #' \deqn{y = \mu + a_{kingdom} + a_{phylum} + \dots + a_{species} + e}{y = mu + a_kingdom + a_phylum + ... + a_species + e}
 #' with \eqn{y} the log10 of the value (traits averaged with geometric means),
 #' the value (those averaged with arithmetic means), 0 or 1 (binary traits),

@@ -1,6 +1,6 @@
 # Coverage of the prediction intervals: taxa left out one at a time
 
-Run on 2026-12-10 by `dev/validation/coverage_model.R` (seed 20261210; up to 100 taxa per trait, 30 for categorical and fuzzy-coded traits).
+Run on 2026-12-11 by `dev/validation/coverage_model.R` (seed 20261210; up to 100 taxa per trait, 30 for categorical and fuzzy-coded traits).
 
 ## Continuous traits
 

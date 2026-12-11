@@ -7,6 +7,10 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+<style>
+p, li { text-align: justify; }
+</style>
+
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 options(width = 90)
@@ -178,7 +182,10 @@ d[d$taxon_id == "t17" & d$trait %in% c("foraging_stratum", "snout_vent_length_mm
 To carry the uncertainty to an analysis, draw each value from a normal
 distribution with mean `value` (its log10 on the log10 scale) and SD `sd`,
 cut at the bounds of the trait, and divide the draws of the categories of a
-taxon by their sum.
+taxon by their sum. `vignette("azoxystrobin")` does it for the functional
+diversity of a mesocosm experiment; `vignette("validation")` shows how well
+the SDs hold, and why those of the categories and modalities are only a
+first approximation.
 
 ## 5. What cannot be estimated
 
@@ -236,8 +243,8 @@ its own, unknown, of its taxon.
 
 The variance components of each model are fitted by REML, computing the
 restricted likelihood exactly on the tree of the taxa; the fits are those of
-lme4, which cannot fit the many categories whose records of a taxon never
-differ. The estimate of each node and its conditional variance (the BLUP of
+*lme4* (Bates et al. 2015), which cannot fit the many categories whose
+records of a taxon never differ. The estimate of each node and its conditional variance (the BLUP of
 the path from the root and Henderson's prediction error variance) are also
 computed exactly on the tree; a node of the lowest level resolved by a trait
 keeps the mean of its own records. The categories and modalities of a trait
@@ -249,4 +256,10 @@ conditional variance of the node, plus the variances of the levels below the
 node (its own genus and species, when they have no data), plus the
 variation between records of a taxon, when it is estimated. Leaving out taxa
 one at a time, about 95% of their values fell inside the 95% intervals
-predicted from their relatives (`dev/validation/` in the source repository).
+predicted from their relatives (`vignette("validation")`).
+
+## References
+
+- Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear mixed-effects
+  models using *lme4*. *Journal of Statistical Software* 67(1), 1-48.
+  <https://doi.org/10.18637/jss.v067.i01>
